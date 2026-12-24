@@ -2,30 +2,34 @@
 
 # txtkit
 
-A small, fast text editor for Windows, macOS and Linux. One executable, instant start, huge files, no lost work,
-and first-class Markdown. Free and open source (MIT).
+**The text editor with data tools built in.** Markdown, CSV, JSON, YAML, XML and SQL work out of the box, with no
+plugins to find or keep up to date. One program file, the same on Windows, macOS and Linux. Free and open source (MIT).
 
-> Status: version 0.9.x, on the way to 1.0. No release under the name txtkit yet; build it from source. macOS is where it is tried by hand, Windows and Linux builds are made by CI and little tested.
+[**Download the latest release**](https://github.com/pascalgroner/txtkit-rs/releases/latest) · [User manual](manual/README.md) ·
+[All downloads and install steps](docs/DOWNLOADS.md)
 
-## Why
+## What sets txtkit apart
 
-- **Lossless.** Line endings and encodings are kept exactly as found; saving is atomic. The status bar tells what was detected and why.
-- **Never lose work.** Changed documents are asked about before closing; unsaved tabs survive a crash or shutdown and come back at the next start (or, as a setting, every exit, without asking).
-- **Fast.** Virtualised view on a rope buffer: a 100 MB file opens in about a second and scrolls smoothly; idle CPU is near zero.
-- **Markdown at its best.** Formatting bar, shortcuts, smart lists and tables, reference links, footnotes, lint with quick fixes, live preview beside the source.
-- **SQL and clean-up.** Turn lines into quoted lists, `IN` values or `INSERT` rows for seven dialects, and convert scripts between T-SQL and PostgreSQL; trim lines and normalise spaces, quotes and dashes in any file.
-- **CSV and TSV**. Change delimiter and quote character, trim columns, quotes per column, column order, sort and filter rows, align columns, odd lines marked while typing, check, SQL `INSERT` and `UPDATE`, JSON both ways with nested data, Excel `.xlsx` export and import.
-- **JSON**. Format, minify, sort names, validate with line and column, copy the path at the cursor, convert JSON Lines; errors marked while typing, outline tree, query by path, compare, CSV. Base64 and HTML-to-JSON-string on any file.
-- **Find in Files**. Search a folder or the open tabs, see every match, preview each replacement before Replace All.
-- **Tabs.** Pin, drag to reorder, reopen closed ones, pick from a list when they do not all fit.
-- **Quick Open.** `Ctrl+P` finds files by name or by their text, with favourite and recent folders; slow searches show progress and can be stopped.
-- **Power tools.** Column mode, sort, align, wrap, modify lines, regex search and replace, bookmarks, folding, 30 languages with highlighting, log file colouring, command palette.
-- **Portable.** Settings, log and backups sit next to the program when its folder is writable.
+| | What you get |
+| --- | --- |
+| **SQL helpers** | Turn a pasted column into `IN` values or `INSERT` rows for seven dialects, format and check scripts, warn about `UPDATE` without `WHERE`, convert T-SQL and PostgreSQL both ways. |
+| **Tree views** | An outline tree beside JSON, YAML and XML: click a key and you are there. Query and set values by path. SQL files get a statement outline. |
+| **Preview beside the text** | Live Markdown preview that follows the cursor, drawn by the program itself; nothing is loaded from the network. |
+| **CSV as a table** | Grid view with cell editing, sort, filter and duplicates; Excel `.xlsx` in and out; JSON and SQL export. |
+| **At home on your system** | Windows: installer, "Open with txtkit" in Explorer and file types to pick. macOS: universal app for Intel and Apple silicon. Command line with `file:line:column` and `--wait` for `$EDITOR`. |
+| **One file, one config** | A single executable. Settings are one readable `txtkit.toml` next to it, so copying the folder moves your whole setup. |
+| **Your text stays yours** | No account, no telemetry, no AI. The program looks for a new version only when you press the button (the Windows setup also checks once when it starts). Line endings and encodings are kept as found; unsaved tabs survive a crash. |
 
-## Download
+> Status: version 0.9.x, on the way to 1.0. macOS is where it is tried by hand; Windows and Linux builds are made by CI
+> and little tested. The installers are not signed, so Windows and macOS ask for confirmation on first start.
 
-There is no release yet. Releases will appear on the [releases page](https://github.com/pascalgroner/txtkit-rs/releases) with a Windows installer and
-portable zip, a macOS disk image and a Linux archive, each with SHA256 checksums. Install steps: [docs/DOWNLOADS.md](docs/DOWNLOADS.md).
+## Also in the box
+
+- **Big files.** A rope buffer and a virtualised view: a 100 MB log opens in about a second and scrolls smoothly. One
+  extremely long line (minified data) is slow; format it first.
+- **Search.** Regular expressions, find and replace in files or open tabs with a preview before Replace All, Quick Open (`Ctrl+P`).
+- **Editing.** Column mode, sort, align, wrap, bookmarks, folding, 30 languages with highlighting, command palette.
+- **Tabs.** Pin, reorder, reopen closed ones, compare with the saved file or another tab.
 
 ## Quick start
 
