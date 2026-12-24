@@ -38,7 +38,7 @@ Choose CSV > Grid or Text View, or Grid in the action bar.
 ## Menu and action bar
 
 The action bar (text mode) has the five commands that help most: Check, Delimiter, Sort, Filter and Align; in grid mode it has the grid commands.
-The CSV menu has all commands.
+The CSV menu has all commands. File > Export Spreadsheet is available in CSV and TSV tabs only.
 
 | Menu part | Commands |
 | --- | --- |

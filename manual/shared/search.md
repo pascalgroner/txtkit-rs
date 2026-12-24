@@ -21,3 +21,9 @@
 - Results are grouped by file; a click opens the file at the line.
 - Replace All changes the ticked files after one more question. Open tabs are changed in the tab, not saved.
 - Binary files, files over 20 MB and folders such as `.git` are skipped.
+
+## Search and Open
+
+`Ctrl+P` (File > Search and Open) finds a file by its name or by the text inside it and opens it. An empty field
+lists the recent files. `Enter` opens, `Ctrl+Enter` opens and keeps the panel, and **Cancel** or `Esc` closes it.
+
