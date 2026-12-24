@@ -2,6 +2,12 @@
 
 Versions are `0.9.<build>` until 1.0 (see README, "Version numbers"). Newest first.
 
+## [0.9.134] - 2026-12-24
+
+### Fixed
+- Linux: the programs run on glibc 2.35 and newer (Ubuntu 22.04, Debian 12); 0.9.133 needed glibc 2.43.
+- macOS: the licence texts are inside the app.
+
 ## [0.9.133] - 2026-12-24
 
 ### Added

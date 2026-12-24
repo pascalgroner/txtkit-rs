@@ -48,6 +48,8 @@ help_at = "txtkit.app/Contents/Resources/help" if os_name == "macos" else "help"
 files.append((f"{help_at}/{help_file.name}", help_file.read_bytes(), 0o644))
 for d in docs:
     files.append((d, (root / d).read_bytes(), 0o644))
+if os_name == "macos":  # the licence texts travel with the app when it is copied away from the archive
+    files += [(f"txtkit.app/Contents/Resources/{d}", (root / d).read_bytes(), 0o644) for d in docs[:2]]
 files.append(("VERSION.txt", readme.encode(), 0o644))
 
 if os_name == "linux":

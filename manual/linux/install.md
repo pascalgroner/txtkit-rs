@@ -6,4 +6,5 @@
 2. Unpack it with `tar xzf` and run `./txtkit`.
 3. Settings > System adds a `txtkit` command and a menu entry for you.
 
-The program needs OpenGL and, for file dialogs, an XDG desktop portal.
+The program needs glibc 2.35 or newer (for example Ubuntu 22.04 or Debian 12), OpenGL and, for file dialogs, an XDG
+desktop portal.

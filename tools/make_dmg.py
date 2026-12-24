@@ -64,6 +64,8 @@ def make_app(dest):
     (contents / "Resources/help").mkdir()
     help_file = build_help.ensure()
     shutil.copy2(help_file, contents / "Resources/help" / help_file.name)
+    for notice in ("LICENSE", "THIRD-PARTY-NOTICES.md"):
+        shutil.copy2(root / notice, contents / "Resources" / notice)
     run("codesign", "--force", "--deep", "-s", "-", dest / "txtkit.app")
     return dest / "txtkit.app"
 

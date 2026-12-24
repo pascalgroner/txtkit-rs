@@ -60,9 +60,9 @@ jobs:
           - { os_name: windows, arch: x86,       runner: windows-latest,  target: i686-pc-windows-msvc }
           - { os_name: windows, arch: arm64,     runner: windows-latest,  target: aarch64-pc-windows-msvc }
           - { os_name: macos,   arch: universal, runner: macos-latest,    target: universal-apple-darwin }
-          - { os_name: linux,   arch: x64,       runner: ubuntu-latest,   target: x86_64-unknown-linux-gnu }
-          - { os_name: linux,   arch: x86,       runner: ubuntu-latest,   target: i686-unknown-linux-gnu, optional: true }
-          - { os_name: linux,   arch: arm64,     runner: ubuntu-24.04-arm, target: aarch64-unknown-linux-gnu, optional: true }
+          - { os_name: linux,   arch: x64,       runner: ubuntu-22.04,    target: x86_64-unknown-linux-gnu }
+          - { os_name: linux,   arch: x86,       runner: ubuntu-22.04,    target: i686-unknown-linux-gnu, optional: true }
+          - { os_name: linux,   arch: arm64,     runner: ubuntu-22.04-arm, target: aarch64-unknown-linux-gnu, optional: true }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -94,6 +94,12 @@ jobs:
           else
             cargo build --release --locked --target ${{ matrix.target }}
           fi
+      - name: Linux program runs on glibc 2.35 and newer
+        if: matrix.os_name == 'linux'
+        run: |
+          need=$(objdump -T "txtkit/target/${{ matrix.target }}/release/txtkit" | grep -o 'GLIBC_[0-9.]*' | sed 's/GLIBC_//' | sort -Vu | tail -1)
+          echo "needs glibc $need"
+          [ "$(printf '%s\n' "$need" 2.35 | sort -V | tail -1)" = "2.35" ]
       - name: Sign the Windows program (Azure signing, only when configured)
         if: matrix.os_name == 'windows' && vars.AZURE_SIGNING_ACCOUNT != ''
         uses: azure/trusted-signing-action@c7ab2a863ab5f9a846ddb8265964877ef296ee82 # v2.0.0

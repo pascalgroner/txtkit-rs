@@ -30,9 +30,9 @@ At run time a Linux desktop needs a working OpenGL 2.1 driver and, for file dial
 | windows-x86 | `i686-pc-windows-msvc` | windows-latest (cross) |
 | windows-arm64 | `aarch64-pc-windows-msvc` | windows-latest (cross) |
 | macos-universal | `x86_64-apple-darwin` + `aarch64-apple-darwin`, joined with `lipo` | macos-latest |
-| linux-x64 | `x86_64-unknown-linux-gnu` | ubuntu-latest |
-| linux-x86 | `i686-unknown-linux-gnu` | ubuntu-latest (needs `gcc-multilib` and 32-bit libraries) |
-| linux-arm64 | `aarch64-unknown-linux-gnu` | ubuntu-24.04-arm |
+| linux-x64 | `x86_64-unknown-linux-gnu` | ubuntu-22.04 |
+| linux-x86 | `i686-unknown-linux-gnu` | ubuntu-22.04 (needs `gcc-multilib` and 32-bit libraries) |
+| linux-arm64 | `aarch64-unknown-linux-gnu` | ubuntu-22.04-arm |
 
 **Status of the targets:** Windows x64 is developed and tested on real hardware. Windows x86 and ARM64, macOS universal and all Linux targets are built by the CI workflow only; the 32-bit and ARM targets (Windows x86, Windows ARM64, Linux x86, Linux ARM64) are **untested and may need rework**, and are marked optional in the workflow (a failing optional build does not stop a release). Reports and fixes for these are welcome.
 

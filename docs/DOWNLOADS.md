@@ -28,7 +28,7 @@ types it opens (`.md`, `.log`, `.txt` are ticked). When it starts it looks for a
 - **Windows:** Windows SmartScreen may warn about an unsigned program: "More info", "Run anyway". Optional: `txtkit.exe --register-file-types` adds "Open with" entries and "Open with txtkit" to the right-click menu (Windows 11: under "Show more options").
 - **macOS:** the app is not notarised. First start: right-click `txtkit.app`, "Open", confirm; or in a terminal
   `xattr -dr com.apple.quarantine "txtkit.app"`. Move it to Applications if you like.
-- **Linux:** `tar xzf txtkit-<version>-linux-x64.tar.gz`, run `./txtkit`. For a menu entry copy `txtkit.desktop` to
+- **Linux** (glibc 2.35 or newer, for example Ubuntu 22.04 or Debian 12): `tar xzf txtkit-<version>-linux-x64.tar.gz`, run `./txtkit`. For a menu entry copy `txtkit.desktop` to
   `~/.local/share/applications/` and `txtkit.png` to `~/.local/share/icons/`, and set `Exec=` to the full path.
   Needs OpenGL and, for file dialogs, an XDG desktop portal.
 
