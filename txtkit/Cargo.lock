@@ -1650,35 +1650,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "2bf50223579dc7cdcfb3bfcacf7069ff68243f8c363f62ffa99cf000a6b9c451"
 
 [[package]]
-name = "txtkit"
-version = "0.9.132"
-dependencies = [
- "arboard",
- "chardetng",
- "directories",
- "eframe",
- "encoding_rs",
- "fancy-regex 0.13.0",
- "image",
- "memchr",
- "miniz_oxide 0.9.1",
- "objc2 0.5.3",
- "objc2-app-kit 0.2.2",
- "objc2-foundation 0.2.2",
- "proptest",
- "pulldown-cmark",
- "regex",
- "rfd",
- "ropey",
- "serde",
- "serde_json",
- "syntect",
- "toml",
- "unicode-segmentation",
- "winreg",
-]
-
-[[package]]
 name = "num-traits"
 version = "0.2.19"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2932,6 +2903,35 @@ name = "ttf-parser"
 version = "0.25.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d2df906b07856748fa3f6e0ad0cbaa047052d4a7dd609e231c4f72cee8c36f31"
+
+[[package]]
+name = "txtkit"
+version = "0.9.133"
+dependencies = [
+ "arboard",
+ "chardetng",
+ "directories",
+ "eframe",
+ "encoding_rs",
+ "fancy-regex 0.13.0",
+ "image",
+ "memchr",
+ "miniz_oxide 0.9.1",
+ "objc2 0.5.3",
+ "objc2-app-kit 0.2.2",
+ "objc2-foundation 0.2.2",
+ "proptest",
+ "pulldown-cmark",
+ "regex",
+ "rfd",
+ "ropey",
+ "serde",
+ "serde_json",
+ "syntect",
+ "toml",
+ "unicode-segmentation",
+ "winreg",
+]
 
 [[package]]
 name = "uds_windows"
