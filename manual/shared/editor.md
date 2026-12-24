@@ -24,6 +24,8 @@ unchanged unless you change them. Every command is one undo step.
 
 ## Top bar and This File
 
+- Menus open below the menu bar; in a small window a long menu scrolls.
+- The button with the prompt sign in the top bar opens the command palette (`Ctrl+Shift+P`).
 - **Format Document** lays out JSON, XML, YAML and SQL, and aligns Markdown tables.
 - The **check light** is green when the file has no findings and red with their number; a click goes to the first.
 - Manipulation > This File: compare with the saved file or with another tab line by line, reload from disk (asks before it
