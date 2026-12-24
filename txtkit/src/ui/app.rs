@@ -27,6 +27,10 @@ use pathdialog::PathMode;
 mod xmlview;
 mod yamlview;
 mod markdown;
+mod menu;
+use menu::Menu;
+#[cfg(any(target_os = "macos", windows))]
+pub(crate) use menu::Node;
 mod quickopen;
 mod tools;
 mod palette;
@@ -258,6 +262,9 @@ pub struct App {
     zoom: u32,
     /// Width the menus need side by side (measured); narrower windows use the hamburger menu.
     menu_need: f32,
+    /// The system menu bar (macOS and Windows); without it the menus are drawn in the window.
+    #[cfg(any(target_os = "macos", windows))]
+    system_menu: Option<crate::ui::native_menu::SystemMenu>,
     paths: AppPaths,
     settings: Settings,
     /// The settings as last written to disk (change detection).
@@ -481,6 +488,8 @@ impl App {
             message_error: false,
             info_closed: None,
             menu_need: 0.0,
+            #[cfg(any(target_os = "macos", windows))]
+            system_menu: None,
             force_exit: false,
             closed: false,
             last_session_write: Instant::now(),
@@ -1780,21 +1789,44 @@ impl App {
         !m.column && (m.doc || m.sel)
     }
 
+    /// macOS and Windows: record the menus for the system menu bar, running the clicked entry.
+    #[cfg(any(target_os = "macos", windows))]
+    fn system_menus(&mut self, ctx: &egui::Context) -> bool {
+        let Some(mut system) = self.system_menu.take() else { return false };
+        let clicked = system.take_click();
+        let acted = clicked.is_some();
+        let mut record = menu::Recorder::new(ctx, clicked);
+        self.menus(&mut Menu::System(&mut record), ctx);
+        system.show(record.finish());
+        system.set_dark(ctx.style().visuals.dark_mode);
+        self.system_menu = Some(system);
+        if acted {
+            ctx.request_repaint(); // the menu shows the new state in the next frame
+        }
+        true
+    }
+
     fn menu_bar(&mut self, ctx: &egui::Context) {
+        #[cfg(any(target_os = "macos", windows))]
+        let system = self.system_menus(ctx);
+        #[cfg(not(any(target_os = "macos", windows)))]
+        let system = false;
         let bar = egui::TopBottomPanel::top("menu").frame(menu_frame(ctx)).show(ctx, |ui| {
             egui::menu::bar(ui, |ui| {
                 // Roomier menu titles (like the Windows menus); "File" lines up with the first tab's name.
                 ui.spacing_mut().button_padding.x = MENU_PAD;
                 // Too narrow for all menus side by side: they collapse into one hamburger menu.
                 let narrow = ctx.screen_rect().width() < self.menu_need + 24.0;
-                if narrow {
+                if system {
+                    // The system shows the menus; the row keeps the buttons.
+                } else if narrow {
                     ui.menu_button("\u{2630}", |ui| {
                         ui.spacing_mut().button_padding.x = MENU_ENTRY_PAD;
-                        self.menus(ui, ctx)
+                        self.menus(&mut Menu::Window(ui), ctx)
                     }).response.on_hover_text("Menu");
                 } else {
                     let x0 = ui.cursor().left();
-                    self.menus(ui, ctx);
+                    self.menus(&mut Menu::Window(ui), ctx);
                     self.menu_need = ui.cursor().left() - x0;
                 }
             });
@@ -1803,75 +1835,75 @@ impl App {
     }
 
     /// The top-level menus (side by side in the bar, or nested inside the hamburger menu).
-    fn menus(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
+    fn menus(&mut self, m: &mut Menu, ctx: &egui::Context) {
         let ms = self.menu_state();
         let a = self.active;
-                top_menu(ui, "File", |ui| {
-                    ui.set_min_width(230.0);
-                    if ui.add(mi("New", "Ctrl+N")).clicked() {
+                if m.has_app_menu() {
+                    m.top("txtkit", |m| {
+                        if m.item("About txtkit\u{2026}", "") {
+                            self.open_about();
+                        }
+                        m.separator();
+                        if m.item("Settings\u{2026}", "Ctrl+,") {
+                            self.settings_ui = Some(SettingsUi::default());
+                        }
+                    });
+                }
+                m.top("File", |m| {
+                    m.width(230.0);
+                    if m.item("New", "Ctrl+N") {
                         self.new_untitled();
-                        ui.close_menu();
                     }
-                    if ui.add(mi("Open…", "Ctrl+O")).clicked() {
-                        ui.close_menu();
+                    if m.item("Open…", "Ctrl+O") {
                         self.open_dialog(ctx);
                     }
-                    if ui.add(mi("Search and Open…", "Ctrl+P")).clicked() {
-                        ui.close_menu();
+                    if m.item("Search and Open…", "Ctrl+P") {
                         self.open_quick(ctx);
                     }
-                    submenu(ui, "Open Recent", |ui| self.recent_menu(ui, ctx));
-                    if ui.add(mi("Reopen Closed Tab", "Ctrl+Shift+T")).clicked() {
-                        ui.close_menu();
-                        self.reopen_closed(ui.ctx());
+                    m.sub("Open Recent", |m| self.recent_menu(m, ctx));
+                    if m.item("Reopen Closed Tab", "Ctrl+Shift+T") {
+                        self.reopen_closed(&m.ctx());
                     }
-                    submenu(ui, "Reload as", |ui| {
+                    m.sub("Reload as", |m| {
                         for (label, name, _) in ENCODINGS {
-                            if ui.button(*label).clicked() {
-                                ui.close_menu();
+                            if m.item(label, "") {
                                 if let Some(e) = Encoding::for_label(name.as_bytes()) {
                                     self.reload_as(ctx, a, e);
                                 }
                             }
                         }
                     });
-                    if ui.add(mi("Import Spreadsheet\u{2026}", "")).clicked() {
-                        ui.close_menu();
+                    if m.item("Import Spreadsheet\u{2026}", "") {
                         self.csv_action(csvview::Csv::ExcelIn, ctx);
                     }
-                    if ui.add_enabled(self.active_is_csv(), mi("Export Spreadsheet\u{2026}", "")).on_disabled_hover_text("Only for CSV and TSV files").clicked() {
-                        ui.close_menu();
+                    let csv = self.active_is_csv();
+                    if m.entry_hint(csv, "Export Spreadsheet\u{2026}", "", if csv { "" } else { "Only for CSV and TSV files" }) {
                         self.csv_action(csvview::Csv::ExcelOut, ctx);
                     }
-                    submenu(ui, "Save with encoding", |ui| {
+                    m.sub("Save with encoding", |m| {
                         for (label, name, bom) in ENCODINGS {
-                            if ui.button(*label).clicked() {
-                                ui.close_menu();
+                            if m.item(label, "") {
                                 if let Some(e) = Encoding::for_label(name.as_bytes()) {
                                     self.save_tab(a, false, Some((e, *bom)));
                                 }
                             }
                         }
                     });
-                    if ui.add(mi("Save", "Ctrl+S")).clicked() {
-                        ui.close_menu();
+                    if m.item("Save", "Ctrl+S") {
                         self.save_tab(a, false, None);
                     }
-                    if ui.add(mi("Save As…", "Ctrl+Shift+S")).clicked() {
-                        ui.close_menu();
+                    if m.item("Save As…", "Ctrl+Shift+S") {
                         self.save_tab(a, true, None);
                     }
-                    if ui.add(mi("Close Tab", "Ctrl+W")).clicked() {
-                        ui.close_menu();
+                    if m.item("Close Tab", "Ctrl+W") {
                         self.request_close(a);
                     }
-                    ui.separator();
-                    if ui.add(mi("Settings…", "Ctrl+,")).clicked() {
-                        ui.close_menu();
+                    m.separator();
+                    let app_menu = m.has_app_menu();
+                    if !app_menu && m.item("Settings…", "Ctrl+,") {
                         self.settings_ui = Some(SettingsUi::default());
                     }
-                    if ui.button("Clear hot-exit backups").clicked() {
-                        ui.close_menu();
+                    if m.item("Clear hot-exit backups", "") {
                         self.clear_backups();
                         self.session_dirty = true;
                         self.say("Backups cleared (they are written again for unsaved tabs)");
@@ -1879,75 +1911,65 @@ impl App {
                             t.backed_rev = 0;
                         }
                     }
-                    ui.separator();
-                    if ui.button("About txtkit…").clicked() {
-                        ui.close_menu();
-                        self.open_about();
-                    }
-                    if ui.button("Exit").clicked() {
-                        ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+                    if !app_menu {
+                        m.separator();
+                        if m.item("About txtkit…", "") {
+                            self.open_about();
+                        }
+                        if m.item("Exit", "") {
+                            ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+                        }
                     }
                 });
-                top_menu(ui, "Edit", |ui| {
-                    ui.set_min_width(230.0);
+                m.top("Edit", |m| {
+                    m.width(230.0);
                     let a = self.active;
                     let Some(t) = self.tabs.get_mut(a) else { return };
                     let ed = &mut t.view.editor;
-                    if ui.add_enabled(ms.undo, mi("Undo", "Ctrl+Z")).clicked() {
+                    if m.item_if(ms.undo, "Undo", "Ctrl+Z") {
                         ed.undo();
-                        ui.close_menu();
                     }
-                    if ui.add_enabled(ms.redo, mi("Redo", "Ctrl+Y")).clicked() {
+                    if m.item_if(ms.redo, "Redo", "Ctrl+Y") {
                         ed.redo();
-                        ui.close_menu();
                     }
-                    ui.separator();
-                    if ui.add(mi("Find…", "Ctrl+F")).clicked() {
+                    m.separator();
+                    if m.item("Find…", "Ctrl+F") {
                         self.find.open_panel(&t.view, false);
-                        ui.close_menu();
                     }
-                    if ui.add(mi("Replace…", "Ctrl+H")).clicked() {
+                    if m.item("Replace…", "Ctrl+H") {
                         self.find.open_panel(&t.view, true);
-                        ui.close_menu();
                     }
-                    if ui.add(mi("Find in Files…", "Ctrl+Shift+H")).clicked() {
+                    if m.item("Find in Files…", "Ctrl+Shift+H") {
                         self.grep.want = Some(false); // the menu holds the tab; the panel opens in this frame
-                        ui.close_menu();
                     }
-                    if ui.add(mi("Find Next", "F3")).clicked() {
+                    if m.item("Find Next", "F3") {
                         self.find.find_again(&mut t.view, true);
-                        ui.close_menu();
                     }
-                    if ui.add(mi("Find Previous", "Shift+F3")).clicked() {
+                    if m.item("Find Previous", "Shift+F3") {
                         self.find.find_again(&mut t.view, false);
-                        ui.close_menu();
                     }
-                    if ui.add_enabled(ms.sel && !ms.column, mi("Find Selection", "Ctrl+F3")).clicked() {
+                    if m.item_if(ms.sel && !ms.column, "Find Selection", "Ctrl+F3") {
                         self.find.find_selection(&mut t.view, true);
-                        ui.close_menu();
                     }
-                    if ui.add(mi("Go to Line…", "Ctrl+G")).clicked() {
+                    if m.item("Go to Line…", "Ctrl+G") {
                         self.dialog = Some(Dialog::GotoLine { text: String::new(), error: None, fresh: true });
-                        ui.close_menu();
                     }
-                    ui.separator();
+                    m.separator();
                     let ed = &mut t.view.editor;
-                    if ui.add_enabled(!ms.column, mi("Paste as Plain Text", "Ctrl+Shift+V")).on_hover_text(crate::ui::keys("Ctrl+Shift+V pastes the clipboard as unformatted text")).clicked() {
+                    if m.entry_hint(!ms.column, "Paste as Plain Text", "Ctrl+Shift+V", "Ctrl+Shift+V pastes the clipboard as unformatted text") {
                         match arboard::Clipboard::new().and_then(|mut c| c.get_text()) {
                             Ok(text) => ed.insert(&crate::core::eol::convert(&text, ed.doc.meta.eol)),
                             Err(e) => crate::applog::warn(&format!("paste failed: {e}")),
                         }
-                        ui.close_menu();
                     }
-                    ui.add_enabled_ui(!self.clip_history.is_empty(), |ui| {
-                        submenu(ui, "Paste from History", |ui| {
-                            ui.set_min_width(260.0);
+                    m.enabled_if(!self.clip_history.is_empty(), |m| {
+                        m.sub("Paste from History", |m| {
+                            m.width(260.0);
                             let mut pick = None;
                             for (i, h) in self.clip_history.iter().enumerate() {
                                 let one: String = h.chars().map(|c| if c.is_control() { ' ' } else { c }).take(48).collect();
-                                if ui.button(one).clicked() {
+                                if m.item(&one, "") {
                                     pick = Some(i);
-                                    ui.close_menu();
                                 }
                             }
                             if let Some(i) = pick {
@@ -1957,19 +1979,17 @@ impl App {
                             }
                         });
                     });
-                    if ui.add_enabled(ms.sel, mi("Copy Add", "Ctrl+E")).on_hover_text("Append the selection to the clipboard").clicked() {
+                    if m.entry_hint(ms.sel, "Copy Add", "Ctrl+E", "Append the selection to the clipboard") {
                         self.copy_add(ctx);
-                        ui.close_menu();
                     }
-                    if ui.add(mi("Clear Clipboard", "")).clicked() {
+                    if m.item("Clear Clipboard", "") {
                         self.clip_history.clear();
                         if let Err(e) = arboard::Clipboard::new().and_then(|mut c| c.clear()) {
                             crate::applog::warn(&format!("clear clipboard failed: {e}"));
                         }
-                        ui.close_menu();
                     }
-                    ui.separator();
-                    submenu(ui, "Insert", |ui| {
+                    m.separator();
+                    m.sub("Insert", |m| {
                         for (label, key, what) in [
                             ("Date and Time", "Ctrl+F5", Insert::DateTime),
                             ("Date", "Ctrl+Shift+F5", Insert::Date),
@@ -1977,109 +1997,95 @@ impl App {
                             ("Full Path", "Ctrl+Shift+F9", Insert::FullPath),
                             ("Encoding Name", "Ctrl+F8", Insert::Encoding),
                         ] {
-                            if ui.add(mi(label, key)).clicked() {
+                            if m.item(label, key) {
                                 self.insert_info(what);
-                                ui.close_menu();
                             }
                         }
                     });
                     let ed = &mut self.tabs[a].view.editor;
-                    if ui.add(mi("Select All", "Ctrl+A")).clicked() {
+                    if m.item("Select All", "Ctrl+A") {
                         ed.select_all();
-                        ui.close_menu();
                     }
-                    if ui.add_enabled(ms.sel || ms.column, mi("Unselect", "Esc")).clicked() {
+                    if m.item_if(ms.sel || ms.column, "Unselect", "Esc") {
                         ed.unselect();
-                        ui.close_menu();
                     }
                 });
-                top_menu(ui, "Lines", |ui| {
-                    ui.set_min_width(230.0);
+                m.top("Lines", |m| {
+                    m.width(230.0);
                     let a = self.active;
                     let Some(t) = self.tabs.get_mut(a) else { return };
                     let ed = &mut t.view.editor;
-                    if ui.add_enabled(!ms.column, mi("Duplicate Line", "Ctrl+D")).clicked() {
+                    if m.item_if(!ms.column, "Duplicate Line", "Ctrl+D") {
                         ed.duplicate_line();
-                        ui.close_menu();
                     }
-                    if ui.add_enabled(!ms.column, mi("Delete Line", "Ctrl+Shift+D")).clicked() {
+                    if m.item_if(!ms.column, "Delete Line", "Ctrl+Shift+D") {
                         ed.delete_line();
-                        ui.close_menu();
                     }
-                    ui.separator();
-                    if ui.add_enabled(!ms.column, mi("Move Line Up", "Ctrl+Shift+Up")).clicked() {
+                    m.separator();
+                    if m.item_if(!ms.column, "Move Line Up", "Ctrl+Shift+Up") {
                         ed.move_lines(true);
-                        ui.close_menu();
                     }
-                    if ui.add_enabled(!ms.column, mi("Move Line Down", "Ctrl+Shift+Down")).clicked() {
+                    if m.item_if(!ms.column, "Move Line Down", "Ctrl+Shift+Down") {
                         ed.move_lines(false);
-                        ui.close_menu();
                     }
-                    ui.separator();
-                    if ui.add_enabled(!ms.column, mi("Indent", "Tab")).clicked() {
+                    m.separator();
+                    if m.item_if(!ms.column, "Indent", "Tab") {
                         ed.indent_lines(false);
-                        ui.close_menu();
                     }
-                    if ui.add_enabled(!ms.column, mi("Unindent", "Shift+Tab")).clicked() {
+                    if m.item_if(!ms.column, "Unindent", "Shift+Tab") {
                         ed.indent_lines(true);
-                        ui.close_menu();
                     }
-                    if ui.add_enabled(!ms.column, mi("Join Lines", "Ctrl+J")).clicked() {
+                    if m.item_if(!ms.column, "Join Lines", "Ctrl+J") {
                         ed.join_lines();
-                        ui.close_menu();
                     }
                 });
-                top_menu(ui, "Bookmarks", |ui| {
-                    ui.set_min_width(230.0);
+                m.top("Bookmarks", |m| {
+                    m.width(230.0);
                     let n = self.tabs.get(self.active).map_or(0, |t| t.view.editor.bookmarks.len());
                     let mut act = None;
-                    if ui.add(mi("Toggle Bookmark", "Ctrl+F2")).clicked() {
+                    if m.item("Toggle Bookmark", "Ctrl+F2") {
                         act = Some(0);
                     }
-                    ui.add_enabled_ui(n > 0, |ui| {
-                        if ui.add(mi("Next Bookmark", "F2")).clicked() {
+                    m.enabled_if(n > 0, |m| {
+                        if m.item("Next Bookmark", "F2") {
                             act = Some(1);
                         }
-                        if ui.add(mi("Previous Bookmark", "Shift+F2")).clicked() {
+                        if m.item("Previous Bookmark", "Shift+F2") {
                             act = Some(2);
                         }
-                        if ui.add(mi("Clear All Bookmarks", "Ctrl+Shift+F2")).clicked() {
+                        if m.item("Clear All Bookmarks", "Ctrl+Shift+F2") {
                             act = Some(3);
                         }
                     });
                     if let Some(a) = act {
-                        ui.close_menu();
                         self.bookmark_action(a);
                     }
                 });
-                top_menu(ui, "Manipulation", |ui| {
-                    ui.set_min_width(230.0);
+                m.top("Manipulation", |m| {
+                    m.width(230.0);
                     let a = self.active;
                     if self.tabs.get(a).is_none() {
                         return;
                     }
-                    submenu(ui, "This File", |ui| self.file_menu_entries(ui, ctx));
-                    submenu(ui, "Convert line endings", |ui| {
+                    m.sub("This File", |m| self.file_menu_entries(m, ctx));
+                    m.sub("Convert line endings", |m| {
                         for eol in [Eol::CrLf, Eol::Lf, Eol::Cr] {
-                            if ui.button(eol.label()).clicked() {
-                                ui.close_menu();
+                            if m.item(eol.label(), "") {
                                 if let Some(t) = self.tabs.get_mut(a) {
                                     t.view.editor.convert_eol(eol);
                                 }
                             }
                         }
                     });
-                    ui.separator();
+                    m.separator();
                     let ed = &mut self.tabs[a].view.editor;
-                    if ui.add_enabled(ms.sel && !ms.column, mi("Uppercase", "Ctrl+Shift+U")).clicked() {
+                    if m.item_if(ms.sel && !ms.column, "Uppercase", "Ctrl+Shift+U") {
                         ed.convert_case(true);
-                        ui.close_menu();
                     }
-                    if ui.add_enabled(ms.sel && !ms.column, mi("Lowercase", "Ctrl+U")).clicked() {
+                    if m.item_if(ms.sel && !ms.column, "Lowercase", "Ctrl+U") {
                         ed.convert_case(false);
-                        ui.close_menu();
                     }
-                    submenu(ui, "Convert", |ui| {
+                    m.sub("Convert", |m| {
                         use crate::core::textops::TextOp;
                         let ed = &mut self.tabs[a].view.editor;
                         for (label, op) in [
@@ -2095,68 +2101,58 @@ impl App {
                             ("Increase Number", TextOp::IncreaseNumber),
                             ("Decrease Number", TextOp::DecreaseNumber),
                         ] {
-                            if ui.button(label).clicked() {
+                            if m.item(label, "") {
                                 ed.text_op(op);
-                                ui.close_menu();
                             }
                         }
                     });
-                    submenu(ui, "Clean Up Text", |ui| self.clean_menu(ui));
-                    submenu(ui, "Split, Filter and Count Lines", |ui| self.line_menu(ui));
-                    submenu(ui, "Encode and Convert", |ui| self.convert_menu(ui));
-                    ui.separator();
-                    if ui.add_enabled(!ms.column, mi("Toggle Line Comment", "Ctrl+/")).clicked() {
-                        ui.close_menu();
+                    m.sub("Clean Up Text", |m| self.clean_menu(m));
+                    m.sub("Split, Filter and Count Lines", |m| self.line_menu(m));
+                    m.sub("Encode and Convert", |m| self.convert_menu(m));
+                    m.separator();
+                    if m.item_if(!ms.column, "Toggle Line Comment", "Ctrl+/") {
                         self.comment_action(false);
                     }
-                    if ui.add_enabled(!ms.column, mi("Toggle Block Comment", "")).clicked() {
-                        ui.close_menu();
+                    if m.item_if(!ms.column, "Toggle Block Comment", "") {
                         self.comment_action(true);
                     }
-                    ui.separator();
-                    submenu(ui, "Enclose Selection", |ui| {
+                    m.separator();
+                    m.sub("Enclose Selection", |m| {
                         let ed = &mut self.tabs[a].view.editor;
                         for (before, after) in [("\"", "\""), ("'", "'"), ("(", ")"), ("[", "]"), ("{", "}"), ("<", ">"), ("`", "`"), ("<b>", "</b>"), ("<i>", "</i>")] {
-                            if ui.button(format!("{before} … {after}")).clicked() {
+                            if m.item(&format!("{before} … {after}"), "") {
                                 ed.enclose_selection(before, after);
-                                ui.close_menu();
                             }
                         }
                     });
-                    if ui.add_enabled(ms.sel && !ms.column, mi("Enclose Selection With…", "Alt+Q")).clicked() {
+                    if m.item_if(ms.sel && !ms.column, "Enclose Selection With…", "Alt+Q") {
                         self.dialog = Some(Dialog::EncloseWith { before: String::new(), after: String::new(), fresh: true });
-                        ui.close_menu();
                     }
-                    if ui.add_enabled(!ms.column, mi("Insert Tag…", "Alt+X")).clicked() {
+                    if m.item_if(!ms.column, "Insert Tag…", "Alt+X") {
                         self.dialog = Some(Dialog::InsertTag { text: String::new(), fresh: true });
-                        ui.close_menu();
                     }
-                    ui.separator();
-                    if ui.add_enabled(!ms.column, mi("Complete Word", "Ctrl+Enter")).clicked() {
+                    m.separator();
+                    if m.item_if(!ms.column, "Complete Word", "Ctrl+Enter") {
                         self.tabs[a].view.start_completion();
-                        ui.close_menu();
                     }
                 });
-                top_menu(ui, "Formatting", |ui| {
+                m.top("Formatting", |m| {
                     use crate::core::textops::LineOp;
-                    ui.set_min_width(230.0);
+                    m.width(230.0);
                     let a = self.active;
                     if self.tabs.get(a).is_none() {
                         return;
                     }
-                    if ui.add_enabled(!ms.column, mi("Modify Lines…", "Alt+M")).clicked() {
+                    if m.item_if(!ms.column, "Modify Lines…", "Alt+M") {
                         self.dialog = Some(Dialog::ModifyLines { prefix: String::new(), append: String::new(), fresh: true });
-                        ui.close_menu();
                     }
-                    if ui.add_enabled(!ms.column, mi("Align Lines…", "Alt+J")).clicked() {
+                    if m.item_if(!ms.column, "Align Lines…", "Alt+J") {
                         self.dialog = Some(Dialog::Align { mode: AlignMode::Left });
-                        ui.close_menu();
                     }
-                    if ui.add_enabled(!ms.column, mi("Wrap to Column…", "Ctrl+Shift+W")).clicked() {
+                    if m.item_if(!ms.column, "Wrap to Column…", "Ctrl+Shift+W") {
                         self.dialog = Some(Dialog::Wrap { text: "80".into(), error: None, fresh: true });
-                        ui.close_menu();
                     }
-                    ui.separator();
+                    m.separator();
                     let ed = &mut self.tabs[a].view.editor;
                     for (label, op) in [
                         ("Trim Trailing Whitespace", None),
@@ -2169,277 +2165,247 @@ impl App {
                         ("Tabify Indentation", Some(LineOp::Tabify)),
                         ("Untabify", Some(LineOp::Untabify)),
                     ] {
-                        if ui.button(label).clicked() {
+                        if m.item(label, "") {
                             match op {
                                 Some(op) => ed.line_op(op),
                                 None => ed.trim_trailing(),
                             }
-                            ui.close_menu();
                         }
                     }
                 });
-                top_menu(ui, "Sort", |ui| {
+                m.top("Sort", |m| {
                     use crate::core::textops::LineOp;
-                    ui.set_min_width(230.0);
+                    m.width(230.0);
                     let a = self.active;
                     let Some(t) = self.tabs.get_mut(a) else { return };
                     // Whole document when nothing is selected, else the selected lines.
                     // Not available with a column box (column mode).
                     let usable = !t.view.column_mode && t.view.editor.column.is_none();
                     let ed = &mut t.view.editor;
-                    ui.add_enabled_ui(usable, |ui| {
-                        if ui.add_enabled(!ms.column, mi("Sort Lines Ascending", "")).clicked() {
+                    m.enabled_if(usable, |m| {
+                        if m.item_if(!ms.column, "Sort Lines Ascending", "") {
                             ed.sort_lines(false, true);
-                            ui.close_menu();
                         }
-                        if ui.add_enabled(!ms.column, mi("Sort Lines Descending", "")).clicked() {
+                        if m.item_if(!ms.column, "Sort Lines Descending", "") {
                             ed.sort_lines(true, true);
-                            ui.close_menu();
                         }
-                        if ui.add_enabled(!ms.column, mi("Sort Lines Natural", "")).clicked() {
+                        if m.item_if(!ms.column, "Sort Lines Natural", "") {
                             ed.line_op(LineOp::SortNatural);
-                            ui.close_menu();
                         }
-                        if ui.add_enabled(!ms.column, mi("Sort Lines Natural Descending", "")).clicked() {
+                        if m.item_if(!ms.column, "Sort Lines Natural Descending", "") {
                             ed.line_op(LineOp::SortNaturalDesc);
-                            ui.close_menu();
                         }
-                        ui.separator();
-                        if ui.add_enabled(!ms.column, mi("Remove Duplicate Lines", "")).clicked() {
+                        m.separator();
+                        if m.item_if(!ms.column, "Remove Duplicate Lines", "") {
                             ed.line_op(LineOp::RemoveDuplicates);
-                            ui.close_menu();
                         }
                     });
-                    ui.label(egui::RichText::new("Selected lines, or all lines if nothing is selected").weak().small());
+                    m.note("Selected lines, or all lines if nothing is selected");
                 });
-                top_menu(ui, "Column", |ui| {
-                    ui.set_min_width(230.0);
+                m.top("Column", |m| {
+                    m.width(230.0);
                     let a = self.active;
                     if self.tabs.get(a).is_none() {
                         return;
                     }
                     let mut on = self.tabs[a].view.column_mode;
-                    if check_item(ui, &mut on, "Column mode", "Alt+C").changed() {
+                    if m.toggle(&mut on, "Column mode", "Alt+C") {
                         self.set_column_mode(a, on);
                     }
-                    ui.label(egui::RichText::new(crate::ui::keys("Alt+drag or Alt+Shift+arrows")).weak().small());
-                    ui.separator();
+                    m.note(&crate::ui::keys("Alt+drag or Alt+Shift+arrows"));
+                    m.separator();
                     let has_box = self.tabs[a].view.editor.column.is_some();
-                    ui.add_enabled_ui(has_box, |ui| {
+                    m.enabled_if(has_box, |m| {
                         let ed = &mut self.tabs[a].view.editor;
-                        if ui.add(mi("Copy", "Ctrl+C")).clicked() {
+                        if m.item("Copy", "Ctrl+C") {
                             let t = ed.column_selected_text();
-                            ui.ctx().copy_text(t.clone());
+                            m.ctx().copy_text(t.clone());
                             push_clip(&mut self.clip_history, t);
-                            ui.close_menu();
                         }
-                        if ui.add(mi("Cut", "Ctrl+X")).clicked() {
+                        if m.item("Cut", "Ctrl+X") {
                             let t = ed.column_selected_text();
-                            ui.ctx().copy_text(t.clone());
+                            m.ctx().copy_text(t.clone());
                             push_clip(&mut self.clip_history, t);
                             ed.column_delete();
-                            ui.close_menu();
                         }
-                        if ui.add(mi("Paste Into Every Row", "Ctrl+V")).clicked() {
+                        if m.item("Paste Into Every Row", "Ctrl+V") {
                             if let Ok(text) = arboard::Clipboard::new().and_then(|mut c| c.get_text()) {
                                 let text = crate::core::eol::convert(&text, ed.doc.meta.eol);
                                 ed.column_paste(&text);
                             }
-                            ui.close_menu();
                         }
-                        if ui.add(mi("Delete", "Del")).clicked() {
+                        if m.item("Delete", "Del") {
                             ed.column_delete();
-                            ui.close_menu();
                         }
-                        ui.separator();
-                        if ui.add(mi("Number Rows", "")).clicked() {
+                        m.separator();
+                        if m.item("Number Rows", "") {
                             ed.column_number_rows();
-                            ui.close_menu();
                         }
-                        if ui.add(mi("Uppercase", "Ctrl+Shift+U")).clicked() {
+                        if m.item("Uppercase", "Ctrl+Shift+U") {
                             ed.column_map(&|t| t.to_uppercase());
-                            ui.close_menu();
                         }
-                        if ui.add(mi("Lowercase", "Ctrl+U")).clicked() {
+                        if m.item("Lowercase", "Ctrl+U") {
                             ed.column_map(&|t| t.to_lowercase());
-                            ui.close_menu();
                         }
-                        if ui.add(mi("Indent", "Tab")).clicked() {
+                        if m.item("Indent", "Tab") {
                             ed.column_insert("\t");
-                            ui.close_menu();
                         }
                     });
                 });
                 // Tool menus follow the language of the tab.
                 if self.active_is_markdown() {
-                    submenu(ui, "Markdown", |ui| self.markdown_menu(ui));
+                    m.top("Markdown", |m| self.markdown_menu(m));
                 }
                 if self.active_is_sql() {
-                    submenu(ui, "SQL", |ui| self.sql_menu(ui));
+                    m.top("SQL", |m| self.sql_menu(m));
                 }
                 if self.active_is_json() {
-                    submenu(ui, "JSON", |ui| self.json_menu(ui));
+                    m.top("JSON", |m| self.json_menu(m));
                 }
                 if self.active_is_csv() {
-                    submenu(ui, "CSV", |ui| self.csv_menu(ui));
+                    m.top("CSV", |m| self.csv_menu(m));
                 }
                 if self.active_is_xml() {
-                    submenu(ui, "XML", |ui| self.xml_menu(ui));
+                    m.top("XML", |m| self.xml_menu(m));
                 }
                 if self.active_is_yaml() {
-                    submenu(ui, "YAML", |ui| self.yaml_menu(ui));
+                    m.top("YAML", |m| self.yaml_menu(m));
                 }
-                top_menu(ui, "Language", |ui| {
+                m.top("Language", |m| {
                     use crate::core::highlight::LANGS;
-                    ui.set_min_width(200.0);
+                    m.width(200.0);
                     let a = self.active;
                     let Some(t) = self.tabs.get_mut(a) else { return };
                     let cur = t.view.syntax.language();
                     let auto = !t.view.lang_manual;
-                    if ui.add(egui::Button::new("Auto-detect").selected(auto)).clicked() {
+                    if m.choice("Auto-detect", auto) {
                         t.view.lang_manual = false;
-                        ui.close_menu();
                     }
-                    ui.separator();
+                    m.separator();
                     // In this order; the data formats follow Markdown.
                     const COMMON: [&str; 14] = ["Plain Text", "Log File", "Markdown", "CSV / TSV", "SQL", "HTML", "CSS", "JavaScript", "TypeScript", "JSON", "XML", "YAML", "Python", "Shell"];
-                    let mut pick = |ui: &mut egui::Ui, i: usize| {
+                    let mut pick = |m: &mut Menu, i: usize| {
                         let l = &LANGS[i];
                         let on = !auto && cur == Some(i);
-                        if ui.add(egui::Button::new(l.name).selected(on)).clicked() {
+                        if m.choice(l.name, on) {
                             t.view.lang_manual = true;
                             t.view.syntax.set_language(if l.name == "Plain Text" { None } else { Some(i) });
-                            ui.close_menu();
                         }
                     };
                     for i in COMMON.iter().filter_map(|n| LANGS.iter().position(|l| l.name == *n)) {
-                        pick(ui, i);
+                        pick(m, i);
                     }
-                    ui.separator();
-                    submenu(ui, "More languages", |ui| {
+                    m.separator();
+                    m.sub("More languages", |m| {
                         for i in (0..LANGS.len()).filter(|&i| !COMMON.contains(&LANGS[i].name)) {
-                            pick(ui, i);
+                            pick(m, i);
                         }
                     });
                 });
-                top_menu(ui, "View", |ui| {
-                    ui.set_min_width(230.0);
-                    submenu(ui, "Zoom", |ui| {
-                        if ui.add(mi("Zoom In", "Ctrl++")).clicked() {
+                m.top("View", |m| {
+                    m.width(230.0);
+                    m.sub("Zoom", |m| {
+                        if m.step("Zoom In", "Ctrl++") {
                             self.zoom = zoom::zoom_in(self.zoom);
                         }
-                        if ui.add(mi("Zoom Out", "Ctrl+-")).clicked() {
+                        if m.step("Zoom Out", "Ctrl+-") {
                             self.zoom = zoom::zoom_out(self.zoom);
                         }
-                        if ui.add(mi("Restore Default Zoom", "Ctrl+0")).clicked() {
+                        if m.item("Restore Default Zoom", "Ctrl+0") {
                             self.zoom = zoom::DEFAULT;
-                            ui.close_menu();
                         }
                     });
-                    ui.separator();
-                    submenu(ui, "Theme", |ui| {
+                    m.separator();
+                    m.sub("Theme", |m| {
                         let mut pick: Option<String> = None;
-                        let mut item = |ui: &mut egui::Ui, key: &str, label: &str, cur: &str| {
-                            if ui.add(egui::Button::new(label).selected(cur == key)).clicked() {
+                        let mut item = |m: &mut Menu, key: &str, label: &str, cur: &str| {
+                            if m.choice(label, cur == key) {
                                 pick = Some(key.to_owned());
-                                ui.close_menu();
                             }
                         };
                         let cur = self.settings.theme.clone();
-                        item(ui, "system", "System", &cur);
-                        item(ui, "light", "Light", &cur);
-                        item(ui, "dark", "Dark", &cur);
+                        item(m, "system", "System", &cur);
+                        item(m, "light", "Light", &cur);
+                        item(m, "dark", "Dark", &cur);
                         if !self.user_themes.is_empty() {
-                            ui.separator();
+                            m.separator();
                         }
                         for t in &self.user_themes {
-                            item(ui, &t.name, &t.name, &cur);
+                            item(m, &t.name, &t.name, &cur);
                         }
                         if let Some(p) = pick {
                             self.settings.theme = p;
                         }
                     });
-                    check_item(ui, &mut self.settings.word_wrap, "Word wrap", "Alt+Z");
-                    ui.checkbox(&mut self.settings.folding, "Folding");
-                    ui.add_enabled_ui(self.settings.folding, |ui| {
+                    m.toggle(&mut self.settings.word_wrap, "Word wrap", "Alt+Z");
+                    m.toggle(&mut self.settings.folding, "Folding", "");
+                    m.enabled_if(self.settings.folding, |m| {
                         let a = self.active;
-                        if ui.add(mi("Toggle Fold", "Ctrl+Shift+[")).clicked() {
-                            ui.close_menu();
+                        if m.item("Toggle Fold", "Ctrl+Shift+[") {
                             if let Some(t) = self.tabs.get_mut(a) {
                                 t.view.toggle_fold_at_caret();
                             }
                         }
-                        if ui.add(mi("Toggle All Folds", "Ctrl+Alt+F")).clicked() {
-                            ui.close_menu();
+                        if m.item("Toggle All Folds", "Ctrl+Alt+F") {
                             if let Some(t) = self.tabs.get_mut(a) {
                                 t.view.toggle_all_folds();
                             }
                         }
-                        if ui.add(mi("Expand All Folds", "")).clicked() {
-                            ui.close_menu();
+                        if m.item("Expand All Folds", "") {
                             if let Some(t) = self.tabs.get_mut(a) {
                                 t.view.expand_all_folds();
                             }
                         }
                     });
-                    ui.checkbox(&mut self.settings.highlight_syntax, "Syntax highlighting");
-                    submenu(ui, "Show", |ui| {
-                        ui.checkbox(&mut self.settings.indent_guides, "Indent guides");
-                        ui.checkbox(&mut self.settings.match_braces, "Matching brackets");
-                        ui.checkbox(&mut self.settings.show_whitespace, "Whitespace and tabs");
-                        ui.checkbox(&mut self.settings.show_eol, "Line breaks (CR, LF, CRLF)");
-                        ui.checkbox(&mut self.settings.highlight_current_line, "Highlight current line");
-                        ui.checkbox(&mut self.settings.mark_occurrences, "Mark occurrences");
+                    m.toggle(&mut self.settings.highlight_syntax, "Syntax highlighting", "");
+                    m.sub("Show", |m| {
+                        m.toggle(&mut self.settings.indent_guides, "Indent guides", "");
+                        m.toggle(&mut self.settings.match_braces, "Matching brackets", "");
+                        m.toggle(&mut self.settings.show_whitespace, "Whitespace and tabs", "");
+                        m.toggle(&mut self.settings.show_eol, "Line breaks (CR, LF, CRLF)", "");
+                        m.toggle(&mut self.settings.highlight_current_line, "Highlight current line", "");
+                        m.toggle(&mut self.settings.mark_occurrences, "Mark occurrences", "");
                         let mut on = self.settings.long_line_column > 0;
-                        if ui.checkbox(&mut on, "Long line marker (column 80)").changed() {
+                        if m.toggle(&mut on, "Long line marker (column 80)", "") {
                             self.settings.long_line_column = if on { 80 } else { 0 };
                         }
                     });
                     let mut numbers = self.line_numbers;
-                    if ui.checkbox(&mut numbers, "Line numbers").changed() {
+                    if m.toggle(&mut numbers, "Line numbers", "") {
                         self.line_numbers = numbers;
                     }
                     let mut follow = self.tabs.get(a).is_some_and(|t| t.follow);
-                    if check_item(ui, &mut follow, "Follow file", "Ctrl+Shift+F").clicked() {
+                    if m.toggle(&mut follow, "Follow file", "Ctrl+Shift+F") {
                         self.toggle_follow(a);
                     }
-                    if ui.add(mi("Next tab (most recently used)", "Ctrl+Tab")).clicked() {
-                        ui.close_menu();
+                    if m.item("Next tab (most recently used)", "Ctrl+Tab") {
                         self.switch_mru();
                     }
-                    if ui.add(mi("Previous tab", "Ctrl+Shift+Tab")).clicked() {
-                        ui.close_menu();
+                    if m.item("Previous tab", "Ctrl+Shift+Tab") {
                         self.switch_visual(-1);
                     }
-                    if ui.add(mi("Pin or Unpin Tab", "")).clicked() {
-                        ui.close_menu();
+                    if m.item("Pin or Unpin Tab", "") {
                         self.toggle_pin(self.active);
                     }
-                    if ui.add(mi("Move Tab Left", "Ctrl+Shift+PageUp")).clicked() {
-                        ui.close_menu();
+                    if m.item("Move Tab Left", "Ctrl+Shift+PageUp") {
                         self.shift_tab(-1);
                     }
-                    if ui.add(mi("Move Tab Right", "Ctrl+Shift+PageDown")).clicked() {
-                        ui.close_menu();
+                    if m.item("Move Tab Right", "Ctrl+Shift+PageDown") {
                         self.shift_tab(1);
                     }
                 });
-                top_menu(ui, "Help", |ui| {
-                    if ui.add(mi("Help", "F1")).clicked() {
-                        ui.close_menu();
+                m.top("Help", |m| {
+                    if m.item("Help", "F1") {
                         let topic = self.help_context();
                         self.open_help(topic);
                     }
-                    if ui.add(mi("Keyboard Shortcuts", "")).clicked() {
-                        ui.close_menu();
+                    if m.item("Keyboard Shortcuts", "") {
                         self.open_shortcuts();
                     }
-                    if ui.add(mi("User Manual Online", "")).clicked() {
-                        ui.close_menu();
-                        ui.ctx().open_url(egui::OpenUrl::new_tab(crate::core::help::ONLINE));
+                    if m.item("User Manual Online", "") {
+                        m.ctx().open_url(egui::OpenUrl::new_tab(crate::core::help::ONLINE));
                     }
-                    if ui.add(mi("Command Palette…", "Ctrl+Shift+P")).clicked() {
-                        ui.close_menu();
+                    if m.item("Command Palette…", "Ctrl+Shift+P") {
                         self.open_palette();
                     }
                 });
@@ -3505,6 +3471,13 @@ impl Drop for ResetOnDrop {
 }
 
 impl eframe::App for App {
+    #[cfg(any(target_os = "macos", windows))]
+    fn raw_input_hook(&mut self, _ctx: &egui::Context, input: &mut egui::RawInput) {
+        if let Some(system) = &mut self.system_menu {
+            system.take_keys(&mut input.events);
+        }
+    }
+
     /// The last stop on every way out. macOS can end the process without a window close
     /// (see `macos_quit`): keep the unsaved work then. After a close all is saved already.
     fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
@@ -3880,7 +3853,7 @@ fn mi<'a>(label: &'a str, shortcut: &'a str) -> impl egui::Widget + 'a {
 }
 
 /// How the command tables mark an entry that opens a new tab.
-const NEW_TAB: &str = " (New Tab)";
+pub(crate) const NEW_TAB: &str = " (New Tab)";
 
 /// A small page with a plus: the result opens in a new tab.
 fn paint_new_tab_icon(ui: &egui::Ui, r: egui::Rect, enabled: bool) {
@@ -4238,7 +4211,13 @@ pub fn run(opts: Options) -> eframe::Result<()> {
             apply_style(&cc.egui_ctx);
             #[cfg(target_os = "macos")]
             crate::ui::macos_quit::install();
-            Ok(Box::new(App::new(&cc.egui_ctx, opts)))
+            #[allow(unused_mut)]
+            let mut app = App::new(&cc.egui_ctx, opts);
+            #[cfg(any(target_os = "macos", windows))]
+            {
+                app.system_menu = crate::ui::native_menu::SystemMenu::new(cc);
+            }
+            Ok(Box::new(app))
         }),
     )
 }

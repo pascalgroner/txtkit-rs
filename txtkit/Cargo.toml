@@ -1,6 +1,6 @@
 [package]
 name = "txtkit"
-version = "0.9.139"
+version = "0.9.141"
 edition = "2021"
 rust-version = "1.89"
 description = "txtkit: a compact cross-platform text editor with first-class Markdown"
@@ -49,11 +49,15 @@ image = { version = "0.25", optional = true, default-features = false, features 
 # Registry access for the System settings page.
 [target.'cfg(windows)'.dependencies]
 winreg = "0.55"
+raw-window-handle = "0.6"
+# The system menu bar (macOS and Windows; Linux draws the menus in the window).
+muda = { version = "0.19", default-features = false }
 
 # Quit handling on macOS; the window library already builds these.
 [target.'cfg(target_os = "macos")'.dependencies]
+muda = { version = "0.19", default-features = false }
 objc2 = { version = "0.5.2", optional = true }
-objc2-app-kit = { version = "0.2.2", optional = true, default-features = false, features = ["std", "NSApplication", "NSResponder", "NSWindow"] }
+objc2-app-kit = { version = "0.2.2", optional = true, default-features = false, features = ["std", "NSApplication", "NSEvent", "NSResponder", "NSWindow"] }
 objc2-foundation = { version = "0.2.2", optional = true, default-features = false, features = ["std", "NSArray", "NSThread", "NSObject"] }
 
 [dev-dependencies]

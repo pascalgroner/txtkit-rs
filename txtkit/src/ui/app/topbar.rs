@@ -285,16 +285,15 @@ impl App {
     }
 
     /// The "This File" submenu of the File menu.
-    pub(super) fn file_menu_entries(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
-        ui.set_min_width(280.0);
+    pub(super) fn file_menu_entries(&mut self, m: &mut Menu, ctx: &egui::Context) {
+        m.width(280.0);
         let mut chosen = None;
         for (cmd, label) in FILE_COMMANDS {
-            if ui.add_enabled(self.file_enabled(*cmd), mi(label, "")).clicked() {
+            if m.item_if(self.file_enabled(*cmd), label, "") {
                 chosen = Some(*cmd);
             }
         }
         if let Some(cmd) = chosen {
-            ui.close_menu();
             self.file_action(cmd, ctx);
         }
     }

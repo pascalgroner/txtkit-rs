@@ -58,6 +58,10 @@ A new icon needs one meaning, the same everywhere, and a tooltip.
 
 ## Menus
 
+- Menus are written once against `menu::Menu` (`ui/app/menu.rs`): Linux draws them in the window, macOS and Windows
+  get them as system menus. A menu body does nothing unless an entry answered that it was chosen, because the system
+  menu records all entries each frame. No widgets besides entries, switches, separators, notes and submenus.
+
 - The menu of a file type has **at most 6 direct entries** (the commands of every session) and then **submenus by task**
   (Edit, Navigate, Compare and Validate, Convert, ...), at most 6 submenus. A submenu has at least 2 entries; a single
   entry is a direct entry. Every command is in the menu exactly once. The task names are the same in every panel:

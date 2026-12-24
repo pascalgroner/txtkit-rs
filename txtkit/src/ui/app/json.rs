@@ -356,18 +356,17 @@ impl App {
         t.view.syntax.set_language(language);
     }
 
-    pub(super) fn convert_menu(&mut self, ui: &mut egui::Ui) {
-        ui.set_min_width(260.0);
+    pub(super) fn convert_menu(&mut self, m: &mut Menu) {
+        m.width(260.0);
         let mut chosen = None;
         for (cmd, label) in CONVERT_COMMANDS {
-            if ui.button(*label).clicked() {
+            if m.item(label, "") {
                 chosen = Some(*cmd);
             }
         }
-        ui.label(egui::RichText::new("Selection, or everything if nothing is selected").weak().small());
+        m.note("Selection, or everything if nothing is selected");
         if let Some(cmd) = chosen {
-            ui.close_menu();
-            let ctx = ui.ctx().clone();
+            let ctx = m.ctx();
             self.json_action(cmd, &ctx);
         }
     }
@@ -388,12 +387,11 @@ impl App {
         }
     }
 
-    pub(super) fn json_menu(&mut self, ui: &mut egui::Ui) {
-        let chosen = panel::grouped_menu(ui, JSON_COMMANDS, JSON_MENU, &|c| self.json_enabled(c));
-        ui.label(egui::RichText::new("Selected lines, or all lines if nothing is selected").weak().small());
+    pub(super) fn json_menu(&mut self, m: &mut Menu) {
+        let chosen = panel::grouped_menu(m, JSON_COMMANDS, JSON_MENU, &|c| self.json_enabled(c));
+        m.note("Selected lines, or all lines if nothing is selected");
         if let Some(cmd) = chosen {
-            ui.close_menu();
-            let ctx = ui.ctx().clone();
+            let ctx = m.ctx();
             self.json_action(cmd, &ctx);
         }
     }

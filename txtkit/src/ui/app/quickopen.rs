@@ -163,23 +163,23 @@ impl App {
 
     /// File > Open Recent: recent files, then favourite and recent folders (they open the
     /// system dialog in that folder).
-    pub(super) fn recent_menu(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
-        ui.set_min_width(240.0);
+    pub(super) fn recent_menu(&mut self, m: &mut Menu, ctx: &egui::Context) {
+        m.width(240.0);
         let files: Vec<String> = self.settings.recent_files.iter().take(10).cloned().collect();
         let favorites = self.settings.favorite_folders.clone();
         let folders: Vec<String> = self.settings.recent_folders.iter().filter(|f| !favorites.contains(f)).take(8).cloned().collect();
         if files.is_empty() && favorites.is_empty() && folders.is_empty() {
-            ui.weak("Nothing opened yet");
+            m.note("Nothing opened yet");
             return;
         }
         let mut open_file = None;
         let mut open_in = None;
         if !files.is_empty() {
-            ui.weak(egui::RichText::new("Recent files").small());
+            m.note("Recent files");
         }
         for f in &files {
             let p = Path::new(f);
-            if ui.button(folder_label(p)).on_hover_text(f).clicked() {
+            if m.entry_hint(true, &folder_label(p), "", f) {
                 open_file = Some(p.to_path_buf());
             }
         }
@@ -187,22 +187,20 @@ impl App {
             if list.is_empty() {
                 continue;
             }
-            ui.separator();
-            ui.weak(egui::RichText::new(title).small());
+            m.separator();
+            m.note(title);
             for f in list {
-                if ui.button(folder_label(Path::new(f))).on_hover_text(format!("{f}\nOpen a file from this folder")).clicked() {
+                if m.entry_hint(true, &folder_label(Path::new(f)), "", &format!("{f}\nOpen a file from this folder")) {
                     open_in = Some(PathBuf::from(f));
                 }
             }
         }
-        ui.separator();
-        if ui.button("Clear Recent").on_hover_text("Forget recent files and folders (favourites stay)").clicked() {
+        m.separator();
+        if m.entry_hint(true, "Clear Recent", "", "Forget recent files and folders (favourites stay)") {
             self.settings.recent_files.clear();
             self.settings.recent_folders.clear();
-            ui.close_menu();
         }
         if let Some(p) = open_file {
-            ui.close_menu();
             if p.is_file() {
                 self.open_paths(ctx, vec![p]);
             } else {
@@ -211,7 +209,6 @@ impl App {
             }
         }
         if let Some(dir) = open_in {
-            ui.close_menu();
             if let Some(files) = rfd::FileDialog::new().set_directory(&dir).pick_files() {
                 self.open_paths(ctx, files);
             }

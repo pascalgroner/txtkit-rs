@@ -292,12 +292,11 @@ impl App {
         }
     }
 
-    pub(super) fn yaml_menu(&mut self, ui: &mut egui::Ui) {
-        let chosen = panel::grouped_menu(ui, YAML_COMMANDS, YAML_MENU, &|c| self.yaml_enabled(c));
-        ui.label(egui::RichText::new("Selection, or everything if nothing is selected").weak().small());
+    pub(super) fn yaml_menu(&mut self, m: &mut Menu) {
+        let chosen = panel::grouped_menu(m, YAML_COMMANDS, YAML_MENU, &|c| self.yaml_enabled(c));
+        m.note("Selection, or everything if nothing is selected");
         if let Some(cmd) = chosen {
-            ui.close_menu();
-            let ctx = ui.ctx().clone();
+            let ctx = m.ctx();
             self.yaml_action(cmd, &ctx);
         }
     }

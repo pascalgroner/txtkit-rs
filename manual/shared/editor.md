@@ -24,7 +24,10 @@ unchanged unless you change them. Every command is one undo step.
 
 ## Top bar and This File
 
-- Menus open below the menu bar; in a small window a long menu scrolls.
+- macOS: the menus are in the menu bar at the top of the screen; About, Settings and Quit are in the **txtkit** menu.
+- Windows: the menu bar of the window is a system menu; its lists may reach beyond the window.
+- Linux: the menus open inside the window; in a small window a long menu scrolls.
+- In the system menus of macOS and Windows, **↗** marks an entry that opens its result in a new tab.
 - The button with the prompt sign in the top bar opens the command palette (`Ctrl+Shift+P`).
 - **Format Document** lays out JSON, XML, YAML and SQL, and aligns Markdown tables.
 - The **check light** is green when the file has no findings and red with their number; a click goes to the first.

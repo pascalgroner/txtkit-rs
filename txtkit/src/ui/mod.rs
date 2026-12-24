@@ -10,12 +10,24 @@ pub mod editor_view;
 pub mod find_panel;
 #[cfg(all(feature = "gui", target_os = "macos"))]
 mod macos_quit;
+#[cfg(any(target_os = "macos", windows))]
+mod native_menu;
 pub mod preview;
 #[cfg(feature = "gui")]
 pub mod viewer;
 
 /// True on macOS, where the keymap differs (see SPECIFICATION.md, keymap).
 pub const MAC: bool = cfg!(target_os = "macos");
+
+/// [`keys`] with the modifiers written out, as the system menu reads them.
+#[cfg(any(target_os = "macos", windows))]
+pub fn keys_plain(text: &str) -> String {
+    if MAC {
+        mac_keys(text)
+    } else {
+        text.to_owned()
+    }
+}
 
 /// The signs [`keys`] writes for Control, Option, Shift and Command.
 pub const MODIFIER_SIGNS: [char; 4] = ['\u{2303}', '\u{2325}', '\u{21E7}', '\u{2318}'];

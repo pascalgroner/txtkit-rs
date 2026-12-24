@@ -379,28 +379,26 @@ impl App {
         }
     }
 
-    pub(super) fn sql_menu(&mut self, ui: &mut egui::Ui) {
-        let chosen = panel::grouped_menu(ui, SQL_COMMANDS, SQL_MENU, &|c| self.sql_enabled(c));
-        ui.label(egui::RichText::new("Selected lines, or all lines if nothing is selected").weak().small());
+    pub(super) fn sql_menu(&mut self, m: &mut Menu) {
+        let chosen = panel::grouped_menu(m, SQL_COMMANDS, SQL_MENU, &|c| self.sql_enabled(c));
+        m.note("Selected lines, or all lines if nothing is selected");
         if let Some(cmd) = chosen {
-            ui.close_menu();
-            let ctx = ui.ctx().clone();
+            let ctx = m.ctx();
             self.sql_action(cmd, &ctx);
         }
     }
 
     /// The "Clean Up Text" submenu (all file types).
-    pub(super) fn clean_menu(&mut self, ui: &mut egui::Ui) {
-        ui.set_min_width(260.0);
+    pub(super) fn clean_menu(&mut self, m: &mut Menu) {
+        m.width(260.0);
         let mut chosen = None;
         for (op, label) in CLEAN_COMMANDS {
-            if ui.button(*label).clicked() {
+            if m.item(label, "") {
                 chosen = Some(*op);
             }
         }
         if let Some(op) = chosen {
-            ui.close_menu();
-            let ctx = ui.ctx().clone();
+            let ctx = m.ctx();
             self.clean_action(op, &ctx);
         }
     }

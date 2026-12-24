@@ -434,33 +434,32 @@ impl App {
         }
     }
 
-    pub(super) fn markdown_menu(&mut self, ui: &mut egui::Ui) {
-        ui.set_min_width(260.0);
+    pub(super) fn markdown_menu(&mut self, m: &mut Menu) {
+        m.width(260.0);
         if self.tabs.get(self.active).is_none() {
             return;
         }
         let mut chosen = None;
-        let mut item = |ui: &mut egui::Ui, x: &Cmd| {
-            if ui.add(mi(x.label, &keys_label(x))).clicked() {
+        let mut item = |m: &mut Menu, x: &Cmd| {
+            if m.item(x.label, &keys_label(x)) {
                 chosen = Some(x.md);
             }
         };
         // The everyday commands sit directly in the menu, the rest in submenus.
         for md in DIRECT {
-            item(ui, cmd_of(*md));
+            item(m, cmd_of(*md));
         }
-        ui.separator();
+        m.separator();
         for (group, title) in SUBMENUS {
-            super::submenu(ui, *title, |ui| {
-                ui.set_min_width(240.0);
+            m.sub(title, |m| {
+                m.width(240.0);
                 for x in COMMANDS.iter().filter(|x| x.group == *group && !DIRECT.contains(&x.md)) {
-                    item(ui, x);
+                    item(m, x);
                 }
             });
         }
         if let Some(md) = chosen {
-            ui.close_menu();
-            let ctx = ui.ctx().clone();
+            let ctx = m.ctx();
             self.md_action(md, &ctx);
         }
     }

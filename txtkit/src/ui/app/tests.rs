@@ -2870,3 +2870,42 @@ fn fil2_a_big_file_says_that_it_is_loading_and_being_prepared() {
     let shown = h.painted();
     assert!(shown.contains("klmnopqrst") && !shown.contains("big file"), "then the text");
 }
+
+/// The menus as the system menu bar of macOS and Windows gets them.
+fn recorded(app: &mut App, ctx: &egui::Context, chosen: Option<String>) -> Vec<menu::Node> {
+    let mut record = menu::Recorder::new(ctx, chosen);
+    app.menus(&mut menu::Menu::System(&mut record), ctx);
+    record.finish()
+}
+
+fn recorded_id(nodes: &[menu::Node], path: &[&str]) -> Option<String> {
+    nodes.iter().find_map(|n| match n {
+        menu::Node::Item { id, label, .. } if path.len() == 1 && label == path[0] => Some(id.clone()),
+        menu::Node::Sub { title, entries, .. } if path.len() > 1 && title == path[0] => recorded_id(entries, &path[1..]),
+        _ => None,
+    })
+}
+
+#[test]
+fn app1_the_recorded_menus_change_nothing_and_run_only_the_chosen_entry() {
+    let mut h = Harness::new();
+    h.frame(Vec::new());
+    let ctx = h.ctx.clone();
+    let (tabs, theme, zoom) = (h.app.tabs.len(), h.app.settings.theme.clone(), h.app.zoom);
+    let tree = recorded(&mut h.app, &ctx, None);
+    assert_eq!((h.app.tabs.len(), h.app.settings.theme.clone(), h.app.zoom), (tabs, theme, zoom));
+    assert!(h.app.dialog.is_none() && h.app.settings_ui.is_none());
+    assert_eq!(recorded(&mut h.app, &ctx, None), tree, "the same state gives the same menus");
+
+    let wrap = recorded_id(&tree, &["View", "Word wrap"]).expect("View > Word wrap");
+    let before = h.app.settings.word_wrap;
+    recorded(&mut h.app, &ctx, Some(wrap));
+    assert_eq!(h.app.settings.word_wrap, !before);
+
+    // A greyed entry does not run, even when the system reports it.
+    let tree = recorded(&mut h.app, &ctx, None);
+    let export = recorded_id(&tree, &["File", "Export Spreadsheet\u{2026}"]).expect("File > Export");
+    h.app.message = None;
+    recorded(&mut h.app, &ctx, Some(export));
+    assert!(h.app.message.is_none(), "a greyed entry ran");
+}

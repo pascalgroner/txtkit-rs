@@ -17,39 +17,37 @@ pub fn texts<C: PartialEq + Copy>(table: &[(C, &'static str, &'static str)], c: 
     table.iter().find(|t| t.0 == c).map_or(("", ""), |t| (t.1, t.2))
 }
 
-fn entry<C: PartialEq + Copy>(ui: &mut egui::Ui, table: &[(C, &'static str, &'static str)], enabled: &dyn Fn(C) -> bool, c: C, chosen: &mut Option<C>) {
-    if ui.add_enabled(enabled(c), mi(texts(table, c).0, "")).clicked() {
+fn entry<C: PartialEq + Copy>(m: &mut Menu, table: &[(C, &'static str, &'static str)], enabled: &dyn Fn(C) -> bool, c: C, chosen: &mut Option<C>) {
+    if m.item_if(enabled(c), texts(table, c).0, "") {
         *chosen = Some(c);
     }
 }
 
 /// Draw the menu: the direct entries, a line, then one submenu per group. The command that was clicked.
-pub fn grouped_menu<C: PartialEq + Copy>(ui: &mut egui::Ui, table: &[(C, &'static str, &'static str)], groups: &[Group<C>], enabled: &dyn Fn(C) -> bool) -> Option<C> {
-    ui.set_min_width(260.0);
+pub fn grouped_menu<C: PartialEq + Copy>(m: &mut Menu, table: &[(C, &'static str, &'static str)], groups: &[Group<C>], enabled: &dyn Fn(C) -> bool) -> Option<C> {
+    m.width(260.0);
     let mut chosen = None;
     let mut any_direct = false;
     for (title, items) in groups {
         if title.is_empty() {
             for c in *items {
-                entry(ui, table, enabled, *c, &mut chosen);
+                entry(m, table, enabled, *c, &mut chosen);
                 any_direct = true;
             }
         }
     }
     if any_direct && groups.iter().any(|g| !g.0.is_empty()) {
-        ui.separator();
+        m.separator();
     }
     for (title, items) in groups {
         if !title.is_empty() {
-            super::submenu(ui, *title, |ui| {
+            m.sub(title, |m| {
                 // As wide as its longest entry: a submenu that finds no room to the right is moved left over its
                 // menu, it must not shrink and wrap its texts.
-                let font = egui::TextStyle::Button.resolve(ui.style());
-                let color = ui.visuals().text_color();
-                let longest = items.iter().map(|c| ui.fonts(|f| f.layout_no_wrap(texts(table, *c).0.to_owned(), font.clone(), color).size().x)).fold(0.0_f32, f32::max);
-                ui.set_min_width((longest + 56.0).max(250.0));
+                let longest: Vec<&str> = items.iter().map(|c| texts(table, *c).0).collect();
+                m.fit(&longest, 250.0);
                 for c in *items {
-                    entry(ui, table, enabled, *c, &mut chosen);
+                    entry(m, table, enabled, *c, &mut chosen);
                 }
             });
         }

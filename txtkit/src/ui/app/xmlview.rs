@@ -193,12 +193,11 @@ impl App {
         }
     }
 
-    pub(super) fn xml_menu(&mut self, ui: &mut egui::Ui) {
-        let chosen = panel::grouped_menu(ui, XML_COMMANDS, XML_MENU, &|c| self.xml_enabled(c));
-        ui.label(egui::RichText::new("Selection, or everything if nothing is selected").weak().small());
+    pub(super) fn xml_menu(&mut self, m: &mut Menu) {
+        let chosen = panel::grouped_menu(m, XML_COMMANDS, XML_MENU, &|c| self.xml_enabled(c));
+        m.note("Selection, or everything if nothing is selected");
         if let Some(cmd) = chosen {
-            ui.close_menu();
-            let ctx = ui.ctx().clone();
+            let ctx = m.ctx();
             self.xml_action(cmd, &ctx);
         }
     }

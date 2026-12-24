@@ -39,6 +39,8 @@
     "txtkit/src/core/theme.rs": ["user:settings", "tech:SPECIFICATION"],
     "txtkit/src/ui/app/system.rs": ["user:settings", "tech:SPECIFICATION"],
     "txtkit/src/ui/app/panel.rs": ["tech:UI-STANDARD"],
+    "txtkit/src/ui/app/menu.rs": ["user:editor", "tech:UI-STANDARD"],
+    "txtkit/src/ui/native_menu.rs": ["user:editor", "tech:SPECIFICATION"],
     "txtkit/src/ui/app/topbar.rs": ["user:editor", "tech:SPECIFICATION"],
     "txtkit/src/ui/app/pathdialog.rs": ["user:json", "user:xml", "user:yaml", "tech:SPECIFICATION"],
     "txtkit/src/ui/app/palette.rs": ["user:shortcuts", "tech:SPECIFICATION"],

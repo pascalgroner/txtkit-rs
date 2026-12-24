@@ -131,17 +131,16 @@ impl App {
     }
 
     /// The "Split, Filter and Count Lines" submenu.
-    pub(super) fn line_menu(&mut self, ui: &mut egui::Ui) {
-        ui.set_min_width(260.0);
+    pub(super) fn line_menu(&mut self, m: &mut Menu) {
+        m.width(260.0);
         let mut chosen = None;
         for (cmd, label) in LINE_COMMANDS {
-            if ui.add_enabled(self.tools_ok(), mi(label, "")).clicked() {
+            if m.item_if(self.tools_ok(), label, "") {
                 chosen = Some(*cmd);
             }
         }
         if let Some(cmd) = chosen {
-            ui.close_menu();
-            let ctx = ui.ctx().clone();
+            let ctx = m.ctx();
             self.line_action(cmd, &ctx);
         }
     }
