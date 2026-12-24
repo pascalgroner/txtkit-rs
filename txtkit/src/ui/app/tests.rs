@@ -1453,14 +1453,45 @@ fn app_encoding_entries_live_in_the_file_menu() {
     let file = text_at(&mut h, "File").expect("File menu");
     click(&mut h, file);
     let s = h.screen();
-    let (recent, reload, save_as, eol, save) = (
-        s.find("Open Recent").expect("Open Recent"),
-        s.find("Reload as").expect("Reload as below Open Recent"),
-        s.find("Save with encoding").expect("Save with encoding"),
-        s.find("Convert line endings").expect("Convert line endings"),
-        s.find("Save\n").expect("Save"),
-    );
-    assert!(recent < reload && reload < save_as && save_as < eol && eol < save, "order in the File menu:\n{s}");
+    let at = |what: &str| s.find(what).unwrap_or_else(|| panic!("{what} in the File menu:\n{s}"));
+    let order = [at("Open Recent"), at("Reopen Closed Tab"), at("Reload as"), at("Save with encoding"), at("Save\n")];
+    assert!(order.windows(2).all(|w| w[0] < w[1]), "order in the File menu:\n{s}");
+    for gone in ["Command Palette", "This File", "Convert line endings"] {
+        assert!(!s.contains(gone), "{gone} left the File menu:\n{s}");
+    }
+}
+
+#[test]
+fn app_manipulation_menu_starts_with_the_file_commands_and_line_endings() {
+    let mut h = Harness::new();
+    h.screen();
+    let menu = text_at(&mut h, "Manipulation").expect("Manipulation menu");
+    click(&mut h, menu);
+    let file = text_at(&mut h, "This File").expect("This File");
+    let eol = text_at(&mut h, "Convert line endings").expect("line endings");
+    let upper = text_at(&mut h, "Uppercase").expect("Uppercase");
+    assert!(file.y < eol.y && eol.y < upper.y, "{file:?} {eol:?} {upper:?}");
+}
+
+/// A tall menu does not push the next one up: each opens below the bar and scrolls when it must.
+#[test]
+fn app_menus_open_below_the_bar_one_after_the_other() {
+    let mut h = Harness::new();
+    h.size = egui::vec2(1100.0, 320.0);
+    h.screen();
+    let file = text_at(&mut h, "File").expect("File menu");
+    click(&mut h, file);
+    let first = text_at(&mut h, "New").expect("first entry of File");
+    for (menu, entry) in [("Edit", "Undo"), ("Manipulation", "This File"), ("Lines", ""), ("File", "New")] {
+        let at = text_at(&mut h, menu).expect("menu title");
+        h.frame(vec![egui::Event::PointerMoved(at)]);
+        h.frame(vec![]);
+        h.frame(vec![]);
+        if !entry.is_empty() {
+            let shown = text_at(&mut h, entry).unwrap_or_else(|| panic!("{menu} is open"));
+            assert!((shown.y - first.y).abs() < 6.0, "{menu}: first entry at {} instead of {}", shown.y, first.y);
+        }
+    }
 }
 
 /// Table commands: Alt on Windows and Linux, Control+Option on macOS.

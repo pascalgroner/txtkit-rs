@@ -24,6 +24,6 @@ columns you choose form the `WHERE` part. Empty fields and `NULL` become `NULL`.
 
 ## Excel files
 
-- Export: File > Export Spreadsheet. Plain numbers become numbers, quoted fields and leading zeros stay text.
+- Export: File > Export Spreadsheet, available in a CSV or TSV tab. Plain numbers become numbers, quoted fields and leading zeros stay text.
 - Import: File > Import Spreadsheet. Choose the sheet and the delimiter. Formulas give their last result, dates come as
   Excel serial numbers.

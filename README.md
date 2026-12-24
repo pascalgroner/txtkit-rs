@@ -27,7 +27,7 @@ plugins to find or keep up to date. One program file, the same on Windows, macOS
 
 - **Big files.** A rope buffer and a virtualised view: a 100 MB log opens in about a second and scrolls smoothly. One
   extremely long line (minified data) is slow; format it first.
-- **Search.** Regular expressions, find and replace in files or open tabs with a preview before Replace All, Quick Open (`Ctrl+P`).
+- **Search.** Regular expressions, find and replace in files or open tabs with a preview before Replace All, Search and Open (`Ctrl+P`).
 - **Editing.** Column mode, sort, align, wrap, bookmarks, folding, 30 languages with highlighting, command palette.
 - **Tabs.** Pin, reorder, reopen closed ones, compare with the saved file or another tab.
 
@@ -35,7 +35,7 @@ plugins to find or keep up to date. One program file, the same on Windows, macOS
 
 | | |
 | --- | --- |
-| Quick Open | `Ctrl+P` |
+| Search and Open | `Ctrl+P` |
 | Command palette | `Ctrl+Shift+P` |
 | Help for the current function | `F1` |
 | All shortcuts | Help > Keyboard Shortcuts |

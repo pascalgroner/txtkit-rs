@@ -56,7 +56,7 @@ pub(super) fn commands(app: &App) -> Vec<Entry> {
     // File
     add(v, "File", "New", "Ctrl+N", |a, _| a.new_untitled());
     add(v, "File", "Open…", "Ctrl+O", |a, c| a.open_dialog(c));
-    add(v, "File", "Quick Open…", "Ctrl+P", |a, ctx| a.open_quick(ctx));
+    add(v, "File", "Search and Open…", "Ctrl+P", |a, ctx| a.open_quick(ctx));
     add(v, "File", "Import Spreadsheet…", "", |a, c| a.csv_action(super::csvview::Csv::ExcelIn, c));
     add(v, "File", "Export Spreadsheet…", "", |a, c| a.csv_action(super::csvview::Csv::ExcelOut, c));
     add(v, "File", "Clear Recent Files and Folders", "", |a, _| {

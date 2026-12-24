@@ -87,7 +87,7 @@ A new icon needs one meaning, the same everywhere, and a tooltip.
 | Place | Holds |
 | --- | --- |
 | Top bar | Format Document, and the check light: green without findings, red with their number; a click goes to the first |
-| File > This File | Format Document, compare with the saved file or another tab, reload, copy path, open folder; also in the palette in the group File |
+| Manipulation > This File (first entry) | Format Document, compare with the saved file or another tab, reload, copy path, open folder; also in the palette in the group File |
 | Status bar | words and characters of the selection, path at the cursor (JSON, YAML, XML), number of YAML documents |
 
 A panel with paths (query, go to, set) uses the one path dialog (`ui/app/pathdialog.rs`) instead of its own.

@@ -22,7 +22,7 @@ problems while you type.
 
 - Insert a table with `Ctrl+Alt+T`. In a table, `Tab` moves to the next cell and adds a row at the end.
 - Format & Align Table lines up the columns of the table at the cursor. **Format Document** in the top bar or in
-  File > This File does it for every table outside code blocks.
+  Manipulation > This File does it for every table outside code blocks.
 
 ## Preview
 

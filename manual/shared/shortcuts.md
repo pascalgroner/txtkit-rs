@@ -4,7 +4,7 @@
 Help > Keyboard Shortcuts lists every command with its key, grouped and with a filter. The command palette
 (`Ctrl+Shift+P`) finds every command by name and shows its key. The commands of every file type (CSV,
 JSON, XML, YAML, SQL, Markdown) are in the palette with the type as prefix, for example `YAML: Sort Keys at Cursor`.
-The commands of File > This File are listed by their menu text in the group File, for example Format Document or
+The commands of Manipulation > This File are listed by their menu text in the group File, for example Format Document or
 Compare with Saved File. They have no key of their own.
 
 ## Most used
@@ -13,7 +13,7 @@ Compare with Saved File. They have no key of their own.
 | --- | --- |
 | Help for the current function | `F1` |
 | Command palette | `Ctrl+Shift+P` |
-| Quick Open | `Ctrl+P` |
+| Search and Open | `Ctrl+P` |
 | Find / replace | `Ctrl+F` / `Ctrl+H` |
 | Find in Files | `Ctrl+Shift+H` |
 | Go to line | `Ctrl+G` (macOS `Cmd+L`) |

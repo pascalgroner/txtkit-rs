@@ -1,4 +1,4 @@
-# Quick Open: favourite folders and file search
+# Search and Open: favourite folders and file search
 
 Status: **built** in 0.9.59 (FIL-10 to FIL-12 in [SPECIFICATION.md](SPECIFICATION.md)); what is still open is
 request R-16 and section 3; regular expressions and replace in files are in Find in Files (FIL-13, Ctrl+Shift+H).
@@ -10,7 +10,7 @@ name with completion; a checkbox to include subfolders; compact and complete in 
 
 The system's Open dialog cannot take stars or checkboxes. Rebuilding it means drives, network shares, cloud folders,
 permissions and macOS access rules on three systems, and users lose what they know. So: `Ctrl+O` stays the system
-dialog, and a small **Quick Open** panel on `Ctrl+P` does what the system dialog does badly. It looks and works like
+dialog, and a small **Search and Open** panel on `Ctrl+P` does what the system dialog does badly. It looks and works like
 the command palette.
 
 ```text
@@ -55,7 +55,7 @@ the command palette.
 
 ## 3. Tasks
 
-- [x] OPEN-1 Quick Open panel on `Ctrl+P`, File menu and command palette
+- [x] OPEN-1 Search and Open panel on `Ctrl+P`, File menu and command palette
 - [x] OPEN-2 Recent files and recent folders (part of R-3)
 - [x] OPEN-3 Favourite folders with stars, kept in settings
 - [x] OPEN-4 Search by file name with completion

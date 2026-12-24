@@ -1781,7 +1781,7 @@ impl App {
     }
 
     fn menu_bar(&mut self, ctx: &egui::Context) {
-        egui::TopBottomPanel::top("menu").frame(menu_frame(ctx)).show(ctx, |ui| {
+        let bar = egui::TopBottomPanel::top("menu").frame(menu_frame(ctx)).show(ctx, |ui| {
             egui::menu::bar(ui, |ui| {
                 // Roomier menu titles (like the Windows menus); "File" lines up with the first tab's name.
                 ui.spacing_mut().button_padding.x = MENU_PAD;
@@ -1799,19 +1799,15 @@ impl App {
                 }
             });
         });
+        ctx.data_mut(|d| d.insert_temp(egui::Id::new("menu_bottom"), bar.response.rect.bottom()));
     }
 
     /// The top-level menus (side by side in the bar, or nested inside the hamburger menu).
     fn menus(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
         let ms = self.menu_state();
         let a = self.active;
-                submenu(ui, "File", |ui| {
+                top_menu(ui, "File", |ui| {
                     ui.set_min_width(230.0);
-                    if ui.add(mi("Command Palette…", "Ctrl+Shift+P")).clicked() {
-                        ui.close_menu();
-                        self.open_palette();
-                    }
-                    ui.separator();
                     if ui.add(mi("New", "Ctrl+N")).clicked() {
                         self.new_untitled();
                         ui.close_menu();
@@ -1820,12 +1816,15 @@ impl App {
                         ui.close_menu();
                         self.open_dialog(ctx);
                     }
-                    if ui.add(mi("Quick Open…", "Ctrl+P")).clicked() {
+                    if ui.add(mi("Search and Open…", "Ctrl+P")).clicked() {
                         ui.close_menu();
                         self.open_quick(ctx);
                     }
                     submenu(ui, "Open Recent", |ui| self.recent_menu(ui, ctx));
-                    submenu(ui, "This File", |ui| self.file_menu_entries(ui, ctx));
+                    if ui.add(mi("Reopen Closed Tab", "Ctrl+Shift+T")).clicked() {
+                        ui.close_menu();
+                        self.reopen_closed(ui.ctx());
+                    }
                     submenu(ui, "Reload as", |ui| {
                         for (label, name, _) in ENCODINGS {
                             if ui.button(*label).clicked() {
@@ -1840,7 +1839,7 @@ impl App {
                         ui.close_menu();
                         self.csv_action(csvview::Csv::ExcelIn, ctx);
                     }
-                    if ui.add(mi("Export Spreadsheet\u{2026}", "")).clicked() {
+                    if ui.add_enabled(self.active_is_csv(), mi("Export Spreadsheet\u{2026}", "")).on_disabled_hover_text("Only for CSV and TSV files").clicked() {
                         ui.close_menu();
                         self.csv_action(csvview::Csv::ExcelOut, ctx);
                     }
@@ -1850,16 +1849,6 @@ impl App {
                                 ui.close_menu();
                                 if let Some(e) = Encoding::for_label(name.as_bytes()) {
                                     self.save_tab(a, false, Some((e, *bom)));
-                                }
-                            }
-                        }
-                    });
-                    submenu(ui, "Convert line endings", |ui| {
-                        for eol in [Eol::CrLf, Eol::Lf, Eol::Cr] {
-                            if ui.button(eol.label()).clicked() {
-                                ui.close_menu();
-                                if let Some(t) = self.tabs.get_mut(a) {
-                                    t.view.editor.convert_eol(eol);
                                 }
                             }
                         }
@@ -1875,10 +1864,6 @@ impl App {
                     if ui.add(mi("Close Tab", "Ctrl+W")).clicked() {
                         ui.close_menu();
                         self.request_close(a);
-                    }
-                    if ui.add(mi("Reopen Closed Tab", "Ctrl+Shift+T")).clicked() {
-                        ui.close_menu();
-                        self.reopen_closed(ui.ctx());
                     }
                     ui.separator();
                     if ui.add(mi("Settings…", "Ctrl+,")).clicked() {
@@ -1903,7 +1888,7 @@ impl App {
                         ctx.send_viewport_cmd(egui::ViewportCommand::Close);
                     }
                 });
-                submenu(ui, "Edit", |ui| {
+                top_menu(ui, "Edit", |ui| {
                     ui.set_min_width(230.0);
                     let a = self.active;
                     let Some(t) = self.tabs.get_mut(a) else { return };
@@ -2008,7 +1993,7 @@ impl App {
                         ui.close_menu();
                     }
                 });
-                submenu(ui, "Lines", |ui| {
+                top_menu(ui, "Lines", |ui| {
                     ui.set_min_width(230.0);
                     let a = self.active;
                     let Some(t) = self.tabs.get_mut(a) else { return };
@@ -2044,7 +2029,7 @@ impl App {
                         ui.close_menu();
                     }
                 });
-                submenu(ui, "Bookmarks", |ui| {
+                top_menu(ui, "Bookmarks", |ui| {
                     ui.set_min_width(230.0);
                     let n = self.tabs.get(self.active).map_or(0, |t| t.view.editor.bookmarks.len());
                     let mut act = None;
@@ -2067,12 +2052,24 @@ impl App {
                         self.bookmark_action(a);
                     }
                 });
-                submenu(ui, "Manipulation", |ui| {
+                top_menu(ui, "Manipulation", |ui| {
                     ui.set_min_width(230.0);
                     let a = self.active;
                     if self.tabs.get(a).is_none() {
                         return;
                     }
+                    submenu(ui, "This File", |ui| self.file_menu_entries(ui, ctx));
+                    submenu(ui, "Convert line endings", |ui| {
+                        for eol in [Eol::CrLf, Eol::Lf, Eol::Cr] {
+                            if ui.button(eol.label()).clicked() {
+                                ui.close_menu();
+                                if let Some(t) = self.tabs.get_mut(a) {
+                                    t.view.editor.convert_eol(eol);
+                                }
+                            }
+                        }
+                    });
+                    ui.separator();
                     let ed = &mut self.tabs[a].view.editor;
                     if ui.add_enabled(ms.sel && !ms.column, mi("Uppercase", "Ctrl+Shift+U")).clicked() {
                         ed.convert_case(true);
@@ -2140,7 +2137,7 @@ impl App {
                         ui.close_menu();
                     }
                 });
-                submenu(ui, "Formatting", |ui| {
+                top_menu(ui, "Formatting", |ui| {
                     use crate::core::textops::LineOp;
                     ui.set_min_width(230.0);
                     let a = self.active;
@@ -2181,7 +2178,7 @@ impl App {
                         }
                     }
                 });
-                submenu(ui, "Sort", |ui| {
+                top_menu(ui, "Sort", |ui| {
                     use crate::core::textops::LineOp;
                     ui.set_min_width(230.0);
                     let a = self.active;
@@ -2215,7 +2212,7 @@ impl App {
                     });
                     ui.label(egui::RichText::new("Selected lines, or all lines if nothing is selected").weak().small());
                 });
-                submenu(ui, "Column", |ui| {
+                top_menu(ui, "Column", |ui| {
                     ui.set_min_width(230.0);
                     let a = self.active;
                     if self.tabs.get(a).is_none() {
@@ -2292,7 +2289,7 @@ impl App {
                 if self.active_is_yaml() {
                     submenu(ui, "YAML", |ui| self.yaml_menu(ui));
                 }
-                submenu(ui, "Language", |ui| {
+                top_menu(ui, "Language", |ui| {
                     use crate::core::highlight::LANGS;
                     ui.set_min_width(200.0);
                     let a = self.active;
@@ -2325,7 +2322,7 @@ impl App {
                         }
                     });
                 });
-                submenu(ui, "View", |ui| {
+                top_menu(ui, "View", |ui| {
                     ui.set_min_width(230.0);
                     submenu(ui, "Zoom", |ui| {
                         if ui.add(mi("Zoom In", "Ctrl++")).clicked() {
@@ -2427,7 +2424,7 @@ impl App {
                         self.shift_tab(1);
                     }
                 });
-                submenu(ui, "Help", |ui| {
+                top_menu(ui, "Help", |ui| {
                     if ui.add(mi("Help", "F1")).clicked() {
                         ui.close_menu();
                         let topic = self.help_context();
@@ -2453,6 +2450,9 @@ impl App {
         let a = self.active;
             let Some(t) = self.tabs.get(a) else { return };
             let (can_undo, can_redo, follow, dirty) = (t.view.editor.can_undo(), t.view.editor.can_redo(), t.follow, t.view.editor.is_dirty());
+            if icon_button(ui, '\u{E756}', "Command palette (Ctrl+Shift+P)", true, false) {
+                self.open_palette();
+            }
             if icon_button(ui, '\u{E721}', "Find (Ctrl+F)", true, false) {
                 let t = &mut self.tabs[a];
                 self.find.open_panel(&t.view, false);
@@ -3835,6 +3835,16 @@ fn content_center(ctx: &egui::Context) -> egui::Pos2 {
     content_area(ctx).center()
 }
 
+/// A menu of the menu bar. It is never taller than the room below the bar (it scrolls instead): the toolkit
+/// otherwise moves the next menu up by the height of the one before, over the bar.
+fn top_menu<R>(ui: &mut egui::Ui, title: &str, content: impl FnOnce(&mut egui::Ui) -> R) {
+    submenu(ui, title, |ui| {
+        let below_bar = ui.ctx().data(|d| d.get_temp::<f32>(egui::Id::new("menu_bottom"))).unwrap_or(32.0);
+        let room = ui.ctx().screen_rect().bottom() - below_bar - 24.0;
+        egui::ScrollArea::vertical().id_salt(title).max_height(room).show(ui, content);
+    });
+}
+
 /// A menu with its entries. A submenu without room to the right opens over its parent, so it is
 /// kept on top: a click on the parent's entry would otherwise raise the parent above it.
 fn submenu<R>(ui: &mut egui::Ui, title: impl Into<egui::WidgetText>, content: impl FnOnce(&mut egui::Ui) -> R) -> egui::InnerResponse<Option<R>> {
@@ -4051,6 +4061,12 @@ fn paint_icon(painter: &egui::Painter, c: egui::Pos2, glyph: char, color: egui::
         }).collect()
     };
     match glyph {
+        '\u{E756}' => {
+            // Command palette: a prompt and a cursor.
+            painter.line_segment([at(-6.0, -4.0), at(-2.0, 0.0)], s);
+            painter.line_segment([at(-2.0, 0.0), at(-6.0, 4.0)], s);
+            painter.line_segment([at(0.0, 4.5), at(6.0, 4.5)], s);
+        }
         '\u{E721}' => {
             // Find: magnifier.
             painter.circle_stroke(at(-1.5, -1.5), 4.5, s);

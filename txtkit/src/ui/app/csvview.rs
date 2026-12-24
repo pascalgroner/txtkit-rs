@@ -531,6 +531,9 @@ impl App {
     /// Run a CSV command: the selection, else the whole document, is what it works on.
     pub(super) fn csv_action(&mut self, cmd: Csv, ctx: &egui::Context) {
         ctx.request_repaint();
+        if cmd == Csv::ExcelOut && !self.active_is_csv() {
+            return self.say("Export Spreadsheet works on CSV and TSV files");
+        }
         if cmd == Csv::Grid {
             return self.toggle_grid();
         }

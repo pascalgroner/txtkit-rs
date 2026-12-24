@@ -13,7 +13,7 @@ unchanged unless you change them. Every command is one undo step.
 
 ## Files and tabs
 
-- Open with `Ctrl+O`, Quick Open with `Ctrl+P` (by file name or by text inside the files), or drop files on the window.
+- Open with `Ctrl+O`, Search and Open with `Ctrl+P` (by file name or by text inside the files), or drop files on the window.
 - The status bar shows encoding, line ending and language. File > Reload as, Save with encoding and Convert line
   endings change them.
 - Save writes a temporary file first, so a failed save leaves the original untouched.
@@ -26,7 +26,7 @@ unchanged unless you change them. Every command is one undo step.
 
 - **Format Document** lays out JSON, XML, YAML and SQL, and aligns Markdown tables.
 - The **check light** is green when the file has no findings and red with their number; a click goes to the first.
-- File > This File: compare with the saved file or with another tab line by line, reload from disk (asks before it
+- Manipulation > This File: compare with the saved file or with another tab line by line, reload from disk (asks before it
   discards changes), copy the file path, open the containing folder.
 - The status bar shows words and characters of the selection, the path at the cursor in JSON, YAML and XML files,
   and the number of documents in a YAML file.

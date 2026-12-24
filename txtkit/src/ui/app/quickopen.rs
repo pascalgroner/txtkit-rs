@@ -174,6 +174,9 @@ impl App {
         }
         let mut open_file = None;
         let mut open_in = None;
+        if !files.is_empty() {
+            ui.weak(egui::RichText::new("Recent files").small());
+        }
         for f in &files {
             let p = Path::new(f);
             if ui.button(folder_label(p)).on_hover_text(f).clicked() {
@@ -577,6 +580,9 @@ impl App {
                         }
                     }
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        if ui.small_button("Cancel").on_hover_text("Close without opening (Esc)").clicked() {
+                            close = true;
+                        }
                         if ui.small_button("Browse…").on_hover_text(crate::ui::keys("System Open dialog (Ctrl+O)")).clicked() {
                             close = true;
                             pick_folder = false;
