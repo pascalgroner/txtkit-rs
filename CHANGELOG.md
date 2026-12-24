@@ -2,6 +2,11 @@
 
 Versions are `0.9.<build>` until 1.0 (see README, "Version numbers"). Newest first.
 
+## [0.9.135] - 2026-12-24
+
+### Fixed
+- macOS: the app in the zip download has a valid signature again; macOS rejected it as damaged.
+
 ## [0.9.134] - 2026-12-24
 
 ### Fixed

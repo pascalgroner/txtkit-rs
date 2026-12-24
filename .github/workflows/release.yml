@@ -124,6 +124,11 @@ jobs:
       - name: Tools for the disk image background
         if: matrix.os_name == 'macos'
         run: brew install librsvg
+      - name: The app in the zip has a valid signature
+        if: matrix.os_name == 'macos'
+        run: |
+          mkdir zipcheck && ditto -x -k dist/*-macos-universal.zip zipcheck
+          codesign --verify --deep --strict zipcheck/txtkit.app
       - name: macOS disk image
         if: matrix.os_name == 'macos'
         run: python3 tools/make_dmg.py txtkit/target/${{ matrix.target }}/release/txtkit dist

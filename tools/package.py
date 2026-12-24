@@ -10,8 +10,10 @@ import io
 import pathlib
 import re
 import shutil
+import subprocess
 import sys
 import tarfile
+import tempfile
 import zipfile
 
 root = pathlib.Path(__file__).resolve().parent.parent
@@ -51,6 +53,21 @@ for d in docs:
 if os_name == "macos":  # the licence texts travel with the app when it is copied away from the archive
     files += [(f"txtkit.app/Contents/Resources/{d}", (root / d).read_bytes(), 0o644) for d in docs[:2]]
 files.append(("VERSION.txt", readme.encode(), 0o644))
+
+if os_name == "macos" and shutil.which("codesign"):
+    # Sign the finished bundle: a signature on the program alone does not cover the resources, and macOS
+    # then calls a downloaded app damaged.
+    with tempfile.TemporaryDirectory() as tmp:
+        stage = pathlib.Path(tmp)
+        in_app = [f for f in files if f[0].startswith("txtkit.app/")]
+        for name, data, mode in in_app:
+            (stage / name).parent.mkdir(parents=True, exist_ok=True)
+            (stage / name).write_bytes(data)
+            (stage / name).chmod(mode)
+        subprocess.run(["codesign", "--force", "--deep", "-s", "-", str(stage / "txtkit.app")], check=True)
+        signed = [(f.relative_to(stage).as_posix(), f.read_bytes(), 0o755 if f.parent.name == "MacOS" else 0o644)
+                  for f in sorted((stage / "txtkit.app").rglob("*")) if f.is_file()]
+    files = signed + [f for f in files if not f[0].startswith("txtkit.app/")]
 
 if os_name == "linux":
     path = outdir / f"{base}.tar.gz"
