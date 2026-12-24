@@ -1,6 +1,6 @@
 [package]
 name = "txtkit"
-version = "0.9.137"
+version = "0.9.138"
 edition = "2021"
 rust-version = "1.89"
 description = "txtkit: a compact cross-platform text editor with first-class Markdown"

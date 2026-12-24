@@ -3841,6 +3841,8 @@ fn top_menu<R>(ui: &mut egui::Ui, title: &str, content: impl FnOnce(&mut egui::U
     submenu(ui, title, |ui| {
         let below_bar = ui.ctx().data(|d| d.get_temp::<f32>(egui::Id::new("menu_bottom"))).unwrap_or(32.0);
         let room = ui.ctx().screen_rect().bottom() - below_bar - 24.0;
+        // A scroll bar that is always drawn: the last entries must not look as if they were missing.
+        ui.spacing_mut().scroll = egui::style::ScrollStyle::solid();
         egui::ScrollArea::vertical().id_salt(title).max_height(room).show(ui, content);
     });
 }
