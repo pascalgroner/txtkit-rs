@@ -1,0 +1,17 @@
+#!/bin/sh
+# One development round = one commit = build number + 1 (version 0.9.<build>).
+# Enable once per clone:  git config core.hooksPath .githooks
+# Skip for a single commit:  SKIP_BUMP=1 git commit ...
+[ -n "$SKIP_BUMP" ] && exit 0
+cd "$(git rev-parse --show-toplevel)" || exit 0
+PY=python3
+command -v "$PY" >/dev/null 2>&1 || PY=python
+command -v "$PY" >/dev/null 2>&1 || { echo "pre-commit: python not found, build number not bumped"; exit 0; }
+"$PY" tools/bump_build.py >/dev/null || exit 1
+git add BUILD txtkit/Cargo.toml txtkit/Cargo.lock
+# Documentation: help pages valid, changed sources have their pages, tasks written (tools/doc_check.py).
+# A fault of the tool itself (exit 3) never blocks the commit; findings of level block do.
+"$PY" tools/doc_check.py check --staged --write-tasks
+rc=$?
+[ "$rc" = 1 ] && { echo "pre-commit: fix the documentation findings above (python3 tools/doc_check.py status)"; exit 1; }
+exit 0

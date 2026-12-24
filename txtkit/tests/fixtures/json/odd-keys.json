@@ -1,0 +1,1 @@
+{"": "empty key", "with space": 1, "dot.name": 2, "quote\"d": 3, "123": 4, "ünï": 5, "a/b": {"x y": [ {"k-1": true} ]}, "_under": null, "slash\\": 6}

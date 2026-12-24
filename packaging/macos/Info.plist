@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleName</key><string>txtkit</string>
+  <key>CFBundleDisplayName</key><string>txtkit</string>
+  <key>CFBundleIdentifier</key><string>io.github.pascalgroner.txtkit</string>
+  <key>CFBundleExecutable</key><string>txtkit</string>
+  <key>CFBundleIconFile</key><string>txtkit</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
+  <key>CFBundleShortVersionString</key><string>@VERSION@</string>
+  <key>CFBundleVersion</key><string>@VERSION@</string>
+  <key>LSMinimumSystemVersion</key><string>11.0</string>
+  <key>LSApplicationCategoryType</key><string>public.app-category.developer-tools</string>
+  <key>NSHumanReadableCopyright</key><string>Copyright © Pascal Groner. MIT licence.</string>
+  <key>NSHighResolutionCapable</key><true/>
+  <key>NSSupportsAutomaticGraphicsSwitching</key><true/>
+  <key>CFBundleDocumentTypes</key>
+  <array>
+    <dict>
+      <key>CFBundleTypeName</key><string>Text document</string>
+      <key>CFBundleTypeRole</key><string>Editor</string>
+      <key>LSHandlerRank</key><string>Alternate</string>
+      <key>LSItemContentTypes</key>
+      <array>
+        <string>public.plain-text</string>
+        <string>public.text</string>
+        <string>public.source-code</string>
+        <string>net.daringfireball.markdown</string>
+      </array>
+      <key>CFBundleTypeExtensions</key>
+      <array>
+          <string>txt</string>
+          <string>text</string>
+          <string>md</string>
+          <string>markdown</string>
+          <string>mdown</string>
+          <string>log</string>
+          <string>json</string>
+          <string>yml</string>
+          <string>yaml</string>
+          <string>toml</string>
+          <string>ini</string>
+          <string>cfg</string>
+          <string>conf</string>
+          <string>xml</string>
+          <string>csv</string>
+          <string>sql</string>
+          <string>rs</string>
+          <string>py</string>
+          <string>js</string>
+          <string>ts</string>
+          <string>sh</string>
+      </array>
+    </dict>
+  </array>
+</dict>
+</plist>

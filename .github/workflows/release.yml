@@ -1,0 +1,204 @@
+name: Release
+
+# Push a tag v<major>.<minor>.<build> (for example v0.9.41) that matches txtkit/Cargo.toml.
+# Builds every platform, creates the GitHub release with one archive per platform and SHA256SUMS,
+# then updates version.json on the default branch (read by File > About > Check new Version).
+# Only the release job may write to the repository. Actions are pinned to a commit (the comment
+# names the version), and release builds use no build cache.
+#
+# Dry run: the same build jobs run, without the release job, on a manual start (Actions > Release >
+# Run workflow) and on every pull request that changes the packaging or this file. Never tag before
+# a dry run of the commit to be tagged is green (docs/RELEASING.md).
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - ".github/workflows/release.yml"
+      - "packaging/**"
+      - "tools/make_dmg.py"
+      - "tools/make_icns.py"
+      - "tools/build_installer.py"
+      - "tools/package.py"
+      - "branding/**"
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: v
+        run: |
+          v=$(grep -m1 '^version = ' txtkit/Cargo.toml | sed -E 's/version = "(.*)"/\1/')
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          if [ "${GITHUB_REF_TYPE}" = "tag" ] && [ "${GITHUB_REF_NAME}" != "v$v" ]; then
+            echo "tag ${GITHUB_REF_NAME} does not match Cargo.toml version $v"; exit 1
+          fi
+
+  build:
+    name: ${{ matrix.os_name }}-${{ matrix.arch }}
+    needs: check
+    runs-on: ${{ matrix.runner }}
+    # 32-bit and ARM Linux depend on the runner images; a failure there does not block the other platforms.
+    continue-on-error: ${{ matrix.optional || false }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os_name: windows, arch: x64,       runner: windows-latest,  target: x86_64-pc-windows-msvc }
+          - { os_name: windows, arch: x86,       runner: windows-latest,  target: i686-pc-windows-msvc }
+          - { os_name: windows, arch: arm64,     runner: windows-latest,  target: aarch64-pc-windows-msvc }
+          - { os_name: macos,   arch: universal, runner: macos-latest,    target: universal-apple-darwin }
+          - { os_name: linux,   arch: x64,       runner: ubuntu-latest,   target: x86_64-unknown-linux-gnu }
+          - { os_name: linux,   arch: x86,       runner: ubuntu-latest,   target: i686-unknown-linux-gnu, optional: true }
+          - { os_name: linux,   arch: arm64,     runner: ubuntu-24.04-arm, target: aarch64-unknown-linux-gnu, optional: true }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Linux build libraries
+        if: matrix.os_name == 'linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev libxkbcommon-dev libgl1-mesa-dev
+          if [ "${{ matrix.arch }}" = "x86" ]; then
+            sudo dpkg --add-architecture i386
+            sudo apt-get update
+            sudo apt-get install -y gcc-multilib libxcb-render0-dev:i386 libxcb-shape0-dev:i386 libxcb-xfixes0-dev:i386 libxkbcommon-dev:i386 libgl1-mesa-dev:i386
+          fi
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        with:
+          targets: ${{ matrix.target == 'universal-apple-darwin' && 'x86_64-apple-darwin,aarch64-apple-darwin' || matrix.target }}
+      - name: Build
+        shell: bash
+        working-directory: txtkit
+        run: |
+          if [ "${{ matrix.target }}" = "universal-apple-darwin" ]; then
+            cargo build --release --locked --target x86_64-apple-darwin
+            cargo build --release --locked --target aarch64-apple-darwin
+            mkdir -p target/universal-apple-darwin/release
+            lipo -create -output target/universal-apple-darwin/release/txtkit \
+              target/x86_64-apple-darwin/release/txtkit target/aarch64-apple-darwin/release/txtkit
+            codesign --force -s - target/universal-apple-darwin/release/txtkit
+          else
+            cargo build --release --locked --target ${{ matrix.target }}
+          fi
+      - name: Sign the Windows program (Azure signing, only when configured)
+        if: matrix.os_name == 'windows' && vars.AZURE_SIGNING_ACCOUNT != ''
+        uses: azure/trusted-signing-action@c7ab2a863ab5f9a846ddb8265964877ef296ee82 # v2.0.0
+        with:
+          azure-tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          azure-client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          azure-client-secret: ${{ secrets.AZURE_CLIENT_SECRET }}
+          endpoint: ${{ vars.AZURE_SIGNING_ENDPOINT }}
+          signing-account-name: ${{ vars.AZURE_SIGNING_ACCOUNT }}
+          certificate-profile-name: ${{ vars.AZURE_SIGNING_PROFILE }}
+          files-folder: ${{ github.workspace }}\txtkit\target\${{ matrix.target }}\release
+          files-folder-filter: exe
+          file-digest: SHA256
+          timestamp-rfc3161: http://timestamp.acs.microsoft.com
+          timestamp-digest: SHA256
+      - name: Package
+        shell: bash
+        run: |
+          ext=""; [ "${{ matrix.os_name }}" = "windows" ] && ext=".exe"
+          python tools/package.py ${{ matrix.os_name }} ${{ matrix.arch }} \
+            "txtkit/target/${{ matrix.target }}/release/txtkit$ext" dist
+      - name: Tools for the disk image background
+        if: matrix.os_name == 'macos'
+        run: brew install librsvg
+      - name: macOS disk image
+        if: matrix.os_name == 'macos'
+        run: python3 tools/make_dmg.py txtkit/target/${{ matrix.target }}/release/txtkit dist
+      - name: Windows installer
+        if: matrix.os_name == 'windows'
+        shell: pwsh
+        run: |
+          if (-not (Get-Item "${env:ProgramFiles(x86)}\Inno Setup *\ISCC.exe", "$env:ProgramFiles\Inno Setup *\ISCC.exe" -ErrorAction SilentlyContinue)) { choco install innosetup -y --no-progress }
+          python tools/build_installer.py ${{ matrix.arch }} txtkit/target/${{ matrix.target }}/release/txtkit.exe dist
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Sign the Windows installer (Azure signing, only when configured)
+        if: matrix.os_name == 'windows' && vars.AZURE_SIGNING_ACCOUNT != ''
+        uses: azure/trusted-signing-action@c7ab2a863ab5f9a846ddb8265964877ef296ee82 # v2.0.0
+        with:
+          azure-tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          azure-client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          azure-client-secret: ${{ secrets.AZURE_CLIENT_SECRET }}
+          endpoint: ${{ vars.AZURE_SIGNING_ENDPOINT }}
+          signing-account-name: ${{ vars.AZURE_SIGNING_ACCOUNT }}
+          certificate-profile-name: ${{ vars.AZURE_SIGNING_PROFILE }}
+          files-folder: ${{ github.workspace }}\txtkit\target\${{ matrix.target }}\release
+          files-folder-filter: exe
+          file-digest: SHA256
+          timestamp-rfc3161: http://timestamp.acs.microsoft.com
+          timestamp-digest: SHA256
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: txtkit-${{ matrix.os_name }}-${{ matrix.arch }}
+          path: dist/*
+          if-no-files-found: error
+
+  release:
+    needs: [check, build]
+    # run when at least the core platforms built; optional platforms may be missing
+    if: ${{ always() && needs.check.result == 'success' && needs.build.result != 'cancelled' && startsWith(github.ref, 'refs/tags/v') }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Windows installers in one zip (many companies block direct .exe downloads)
+        working-directory: dist
+        env:
+          VERSION: ${{ needs.check.outputs.version }}
+        run: |
+          ls *-windows-*-setup.exe >/dev/null 2>&1 || { echo "no Windows installer to zip"; exit 1; }
+          zip -j "txtkit-$VERSION-windows-setups.zip" *-windows-*-setup.exe
+          unzip -l "txtkit-$VERSION-windows-setups.zip"
+      - name: Checksums (the core platforms must be present)
+        working-directory: dist
+        run: |
+          for p in windows-x64 windows-x86 macos-universal linux-x64; do
+            ls *-"$p".* >/dev/null 2>&1 || { echo "missing archive for $p"; exit 1; }
+          done
+          sha256sum * > SHA256SUMS
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.check.outputs.version }}
+        run: |
+          notes="Release $VERSION. Download the archive for your system below and check it against SHA256SUMS. See CHANGELOG.md for the changes."
+          # Everything since the last published release (several builds may lie in between).
+          last=$(gh release view --json tagName --jq .tagName 2>/dev/null || true)
+          if collected=$(python3 tools/release_notes.py "$VERSION" "$last"); then
+            notes=$collected
+          fi
+          gh release create "v$VERSION" dist/* --title "txtkit $VERSION" --notes "$notes"
+      - name: Update version.json
+        env:
+          VERSION: ${{ needs.check.outputs.version }}
+        run: |
+          printf '{\n  "version": "%s",\n  "url": "https://github.com/%s/releases/tag/v%s",\n  "notes": "See the release page for downloads and changes."\n}\n' \
+            "$VERSION" "$GITHUB_REPOSITORY" "$VERSION" > version.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add version.json
+          git commit -m "version.json: $VERSION" || exit 0
+          git push

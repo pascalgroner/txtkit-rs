@@ -1,0 +1,64 @@
+//! Quit from the menu, Cmd+Q, the Dock or a logout. AppKit would end the process without closing
+//! the window. When there is something to ask, the quit is held back and the window is closed
+//! instead, which shows the usual prompt; otherwise it goes through and `on_exit` saves.
+
+use std::sync::atomic::{AtomicBool, Ordering};
+
+use objc2::rc::Retained;
+use objc2::runtime::{AnyClass, AnyObject, Sel};
+use objc2::{ffi, msg_send, sel};
+use objc2_app_kit::{NSApplication, NSApplicationTerminateReply};
+use objc2_foundation::MainThreadMarker;
+
+static MUST_ASK: AtomicBool = AtomicBool::new(false);
+
+/// Kept up to date by the app: would closing the window show the prompt?
+pub fn set_must_ask(on: bool) {
+    MUST_ASK.store(on, Ordering::Relaxed);
+}
+
+extern "C" fn should_terminate(_delegate: &AnyObject, _cmd: Sel, app: &NSApplication) -> NSApplicationTerminateReply {
+    if !MUST_ASK.load(Ordering::Relaxed) {
+        return NSApplicationTerminateReply::NSTerminateNow;
+    }
+    // SAFETY: AppKit calls this on the main thread; the messages are standard AppKit ones.
+    unsafe {
+        app.unhide(None);
+        #[allow(deprecated)] // the replacement needs macOS 14
+        app.activateIgnoringOtherApps(true);
+        for window in app.windows().iter() {
+            let Some(delegate) = window.delegate() else { continue };
+            let closes: bool = msg_send![&*delegate, respondsToSelector: sel!(windowShouldClose:)];
+            if !closes {
+                continue;
+            }
+            window.deminiaturize(None);
+            // The same message the close button sends; it also reaches a minimised window.
+            let _: bool = msg_send![&delegate, windowShouldClose: &window];
+        }
+    }
+    NSApplicationTerminateReply::NSTerminateCancel
+}
+
+/// Add `applicationShouldTerminate:` to the window library's application delegate, which has none.
+/// Call once the event loop exists.
+pub fn install() {
+    let Some(mtm) = MainThreadMarker::new() else { return };
+    // SAFETY: reading the delegate on the main thread.
+    let Some(delegate) = (unsafe { NSApplication::sharedApplication(mtm).delegate() }) else {
+        crate::applog::warn("no application delegate: Quit does not ask about unsaved changes");
+        return;
+    };
+    // SAFETY: every protocol object is an Objective-C object.
+    let delegate: &AnyObject = unsafe { &*(Retained::as_ptr(&delegate).cast::<AnyObject>()) };
+    let class: *const AnyClass = delegate.class();
+    let method: extern "C" fn(&AnyObject, Sel, &NSApplication) -> NSApplicationTerminateReply = should_terminate;
+    // SAFETY: the function matches the method's signature, NSUInteger (id, SEL, id).
+    let added = unsafe {
+        let imp: unsafe extern "C" fn() = std::mem::transmute(method);
+        ffi::class_addMethod(class as *mut ffi::objc_class, sel!(applicationShouldTerminate:).as_ptr(), Some(imp), c"Q@:@".as_ptr())
+    };
+    if added == ffi::NO {
+        crate::applog::warn("applicationShouldTerminate: exists already: Quit does not ask about unsaved changes");
+    }
+}

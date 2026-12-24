@@ -1,0 +1,7 @@
+<doc>
+  <p>Some <b>bold</b> and <i>italic</i> text, with a <a href="x?a=1&amp;b=2">link</a>.</p>
+  <empty/>
+  <empty></empty>
+  <?pi target data?>
+  <p xml:lang="de">Zweiter Absatz</p>
+</doc>

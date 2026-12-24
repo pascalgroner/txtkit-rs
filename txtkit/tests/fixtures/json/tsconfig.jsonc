@@ -1,0 +1,15 @@
+{
+  // Compiler options for the shop
+  "compilerOptions": {
+    "target": "ES2022", /* output level */
+    "strict": true,
+    "paths": {
+      "@app/*": ["src/app/*"],
+    },
+  },
+  "include": ["src"], // sources only
+  "exclude": [
+    "node_modules",
+    "dist",
+  ]
+}

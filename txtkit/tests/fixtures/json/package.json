@@ -1,0 +1,18 @@
+{
+  "name": "@example/shop-web",
+  "version": "2.4.1",
+  "private": true,
+  "scripts": {
+    "build": "tsc -p . && vite build",
+    "test": "vitest run --coverage",
+    "lint": "eslint \"src/**/*.{ts,tsx}\""
+  },
+  "dependencies": {
+    "react": "^18.2.0",
+    "@tanstack/react-query": "5.0.0"
+  },
+  "devDependencies": {},
+  "files": ["dist", "README.md"],
+  "engines": {"node": ">=18.0.0"},
+  "config": {"port": 8080, "debug": false, "ratio": 0.75, "limit": 1e3}
+}

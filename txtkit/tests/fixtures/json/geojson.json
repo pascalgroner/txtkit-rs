@@ -1,0 +1,15 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {"name": "Bern", "population": 134591},
+      "geometry": {"type": "Point", "coordinates": [7.4474, 46.948]}
+    },
+    {
+      "type": "Feature",
+      "properties": {"name": "Lyss", "population": 15000},
+      "geometry": {"type": "Polygon", "coordinates": [[[7.3, 47.0], [7.4, 47.0], [7.4, 47.1], [7.3, 47.0]]]}
+    }
+  ]
+}

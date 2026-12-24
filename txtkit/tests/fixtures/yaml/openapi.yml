@@ -1,0 +1,39 @@
+openapi: 3.0.3
+info:
+  title: Shop API
+  version: 1.2.0
+  description: |
+    The shop API.
+
+    Use it carefully.
+servers:
+  - url: https://api.example.test/v1
+paths:
+  /items/{id}:
+    get:
+      summary: Get an item
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: integer, minimum: 1}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Item'
+        "404":
+          description: Not found
+components:
+  schemas:
+    Item:
+      type: object
+      required: [id, name]
+      properties:
+        id: {type: integer}
+        name: {type: string, example: "Notebook: A5"}
+        tags:
+          type: array
+          items: {type: string}

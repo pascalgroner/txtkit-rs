@@ -1,0 +1,9 @@
+<?xml version="1.0"?>
+<rss version="2.0">
+<channel>
+<title>Shop news &amp; offers</title>
+<link>https://shop.example.test/</link>
+<item><title>Caf&#233; opens</title><description>Bern, &lt;b&gt;new&lt;/b&gt; &quot;shop&quot;</description></item>
+<item><title>Second</title><pubDate>Mon, 01 Dec 2026 10:00:00 GMT</pubDate><guid isPermaLink="false">2</guid></item>
+</channel>
+</rss>

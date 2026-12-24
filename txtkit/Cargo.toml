@@ -1,0 +1,68 @@
+[package]
+name = "txtkit"
+version = "0.9.131"
+edition = "2021"
+rust-version = "1.89"
+description = "txtkit: a compact cross-platform text editor with first-class Markdown"
+license = "MIT"
+authors = ["Pascal Groner"]
+repository = "https://github.com/pascalgroner/txtkit-rs"
+readme = "../README.md"
+publish = false
+
+[lib]
+name = "txtkit"
+path = "src/lib.rs"
+
+[[bin]]
+name = "txtkit"
+path = "src/main.rs"
+
+[features]
+default = ["gui"]
+# The GUI is optional so the core builds and tests fast.
+gui = ["dep:eframe", "dep:rfd", "dep:arboard", "dep:image", "dep:objc2", "dep:objc2-app-kit", "dep:objc2-foundation"]
+advanced-regex = ["dep:fancy-regex"]
+
+[dependencies]
+# Added when first used: regex, serde, toml, directories, unicode-width, unicode-segmentation.
+ropey = { version = "1.6", default-features = false, features = ["cr_lines", "simd"] }
+encoding_rs = "0.8"
+memchr = "2"
+unicode-segmentation = "1"
+chardetng = "0.1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+directories = "5"
+toml = "0.8"
+regex = "1"
+# Reads and writes the zip container of Excel files.
+miniz_oxide = { version = "0.9", default-features = false, features = ["with-alloc"] }
+fancy-regex = { version = "0.13", optional = true }
+eframe = { version = "0.29", optional = true, default-features = false, features = ["glow"] }
+rfd = { version = "0.15", optional = true }
+syntect = { version = "5", default-features = false, features = ["parsing", "default-syntaxes", "regex-fancy"] }
+arboard = { version = "3", optional = true, default-features = false }
+pulldown-cmark = { version = "0.13", default-features = false }
+image = { version = "0.25", optional = true, default-features = false, features = ["png", "jpeg", "gif"] }
+
+# Registry access for the System settings page.
+[target.'cfg(windows)'.dependencies]
+winreg = "0.55"
+
+# Quit handling on macOS; the window library already builds these.
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = { version = "0.5.2", optional = true }
+objc2-app-kit = { version = "0.2.2", optional = true, default-features = false, features = ["std", "NSApplication", "NSResponder", "NSWindow"] }
+objc2-foundation = { version = "0.2.2", optional = true, default-features = false, features = ["std", "NSArray", "NSThread", "NSObject"] }
+
+[dev-dependencies]
+proptest = "1"
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "unwind" # a frame that panics is caught, logged and recovered (see ui::app)
+strip = "none"
+debug = "line-tables-only" # keeps crash backtraces readable when txtkit.pdb sits next to the exe

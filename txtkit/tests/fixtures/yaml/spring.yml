@@ -1,0 +1,21 @@
+spring:
+  application:
+    name: shop
+  datasource:
+    url: jdbc:postgresql://localhost:5432/shop
+    username: shop
+    password: ${DB_PASSWORD:changeme}
+server:
+  port: 8080
+logging:
+  level:
+    root: INFO
+    "org.springframework.web": DEBUG
+app:
+  feature-flags:
+    new-checkout: on
+    legacy: no
+  timeouts: {connect: 5s, read: 30s}
+  allowed-origins:
+    - http://localhost:3000
+    - 'https://shop.example.test'

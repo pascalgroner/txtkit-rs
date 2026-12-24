@@ -1,0 +1,7 @@
+services:
+	web:
+    image: x
+  db:
+    image: y
+    image: z
+note: a: b

@@ -1,0 +1,54 @@
+<!-- doc: id=editor; type=feature; title=Editing text; order=10; parent=overview -->
+# Editing text
+
+txtkit edits any text file. It keeps the file as it was found: encoding, byte order mark and line endings stay
+unchanged unless you change them. Every command is one undo step.
+
+## Highlights
+
+- Opens files of 100 MB in about a second; scrolling stays smooth.
+- Tabs that you did not save come back after a crash or the next start.
+- Column mode (`Alt+C` or `Alt`+drag) types on many lines at once.
+- Command palette (`Ctrl+Shift+P`) finds every command by name.
+
+## Files and tabs
+
+- Open with `Ctrl+O`, Quick Open with `Ctrl+P` (by file name or by text inside the files), or drop files on the window.
+- The status bar shows encoding, line ending and language. File > Reload as, Save with encoding and Convert line
+  endings change them.
+- Save writes a temporary file first, so a failed save leaves the original untouched.
+- Tabs can be pinned, dragged and reopened (`Ctrl+Shift+T`).
+- A big file (5 MB and more) shows a spinner with `Loading big file` and the progress, then `Preparing big file`
+  until the text appears. A large file that is one single line (for example minified JSON) can keep the window
+  busy for a long time.
+
+## Top bar and This File
+
+- **Format Document** lays out JSON, XML, YAML and SQL, and aligns Markdown tables.
+- The **check light** is green when the file has no findings and red with their number; a click goes to the first.
+- File > This File: compare with the saved file or with another tab line by line, reload from disk (asks before it
+  discards changes), copy the file path, open the containing folder.
+- The status bar shows words and characters of the selection, the path at the cursor in JSON, YAML and XML files,
+  and the number of documents in a YAML file.
+
+## Lines and text
+
+- Lines menu: duplicate, delete, move, indent and join. Sort menu: sort and remove duplicate lines.
+- Formatting menu: modify lines with numbering, align, wrap, trim trailing whitespace.
+- Manipulation menu: case, split, filter and count lines.
+- Text clean-up for all file types: trim lines, normalise spaces, quotes and dashes, remove invisible characters.
+- Bookmarks: `Ctrl+F2` sets one, `F2` goes to the next.
+
+## Messages
+
+- A short note ("Saved") appears in the status bar.
+- Errors, long notes and the problem found in a JSON, XML, YAML, CSV or SQL file appear in the info bar above the status bar,
+  in full. **Go to** jumps to the place, **✕** closes the bar. The bar is there only when there is something to show;
+  the action bars never show messages.
+
+## View
+
+- Word wrap `Alt+Z`, zoom `Ctrl+wheel`, folding, line numbers, whitespace and line endings shown on request.
+- The switches are icons in the top bar, right of Redo: the tree (JSON, YAML, XML and SQL files), line numbers, word
+  wrap, whitespace and line endings. Column mode sits beside Follow and Find. A pressed icon is on; the tooltip says on or off.
+- 30 languages are highlighted; log files get colours for levels and times.

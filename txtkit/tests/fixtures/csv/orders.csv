@@ -1,0 +1,8 @@
+id,customer,city,note,qty,price
+1001,"Keller, Ann",Bern,"said ""hi""",2,12.50
+1002,Bob Meier,Lyss,,10,3.20
+1003,"Frei
+Clara",Biel,"multi
+line",1,45.00
+1004,Zoë Müller,Thun,"ünï, cödé",5,8.90
+1005,"",Bern,x,0,0

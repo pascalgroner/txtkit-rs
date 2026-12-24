@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=txtkit
+Comment=Compact text editor with first-class Markdown
+Exec=txtkit %F
+Icon=txtkit
+Terminal=false
+Categories=Utility;TextEditor;Development;
+MimeType=text/plain;text/markdown;
+StartupWMClass=txtkit

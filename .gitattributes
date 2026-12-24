@@ -1,0 +1,15 @@
+* text=auto
+*.rs text eol=lf
+*.toml text eol=lf
+*.md text eol=lf
+*.exe binary
+*.pdb binary
+*.py text eol=lf
+*.sh text eol=lf
+.githooks/* text eol=lf
+*.yml text eol=lf
+*.plist text eol=lf
+*.desktop text eol=lf
+# test fixtures keep their bytes (some hold CRLF on purpose)
+txtkit/tests/fixtures/csv/** -text
+*.cmd text eol=crlf

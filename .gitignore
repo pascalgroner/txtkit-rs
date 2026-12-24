@@ -1,0 +1,59 @@
+# --- private working folder: old analysis, notes, scratch (never published) ---
+_archive/
+
+# --- build output and binaries ---
+target/
+/dist/
+/release/
+/out/
+*.exe
+*.pdb
+*.dll
+*.lib
+*.obj
+*.rlib
+*.dSYM/
+*.app/
+*.dmg
+*.msi
+*.zip
+*.tar.gz
+*.AppImage
+*.deb
+*.rpm
+*.res
+
+# --- files the app creates next to the executable (portable mode) ---
+*.log
+*.log.old
+txtkit.toml
+txtkit.toml.bad
+txtkit.instance
+hot_exit/
+/themes/
+
+# --- temporary and generated files ---
+*.tmp
+*.bak
+*.orig
+*.rej
+*~
+.*.txtkit.tmp
+__pycache__/
+*.pyc
+branding/_*/
+*.profraw
+flamegraph.svg
+
+# --- tools, editors and operating systems ---
+.claude/
+.agents/.state/
+.vscode/
+.idea/
+*.swp
+Thumbs.db
+desktop.ini
+.DS_Store
+
+# --- help file built from manual/ (tools/build_help.py) ---
+/help/
