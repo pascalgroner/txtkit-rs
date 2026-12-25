@@ -1627,7 +1627,7 @@ fn ui4_a_submenu_over_its_menu_is_in_front_and_readable() {
 #[test]
 fn app_action_bar_icon_strokes_stay_inside_their_box() {
     let ctx = test_ctx();
-    for glyph in ['\u{E721}', '\u{E81C}', '\u{E8A1}', '\u{E7A6}', '\u{E7A7}', '\u{E74E}'] {
+    for glyph in ['\u{E721}', '\u{E81C}', '\u{E8A1}', '\u{E7A6}', '\u{E7A7}', '\u{E756}'] {
         let c = egui::pos2(100.0, 100.0);
         let full = ctx.run(egui::RawInput::default(), |ctx| {
             let painter = ctx.layer_painter(egui::LayerId::background());
@@ -2908,4 +2908,29 @@ fn app1_the_recorded_menus_change_nothing_and_run_only_the_chosen_entry() {
     h.app.message = None;
     recorded(&mut h.app, &ctx, Some(export));
     assert!(h.app.message.is_none(), "a greyed entry ran");
+}
+
+/// Press and release in frames of their own, as a real click arrives.
+fn click_switch(h: &mut Harness, name: &str) {
+    let at = h.ctx.data(|d| d.get_temp::<egui::Rect>(egui::Id::new(name))).expect("the button was drawn").center();
+    let button = |pressed| egui::Event::PointerButton { pos: at, button: egui::PointerButton::Primary, pressed, modifiers: Default::default() };
+    h.frame(vec![egui::Event::PointerMoved(at)]);
+    h.frame(vec![button(true)]);
+    h.frame(vec![button(false)]);
+    h.frame(Vec::new());
+}
+
+#[test]
+fn app2_find_and_palette_buttons_switch_on_and_off() {
+    let mut h = Harness::new();
+    h.frame(Vec::new());
+    h.frame(Vec::new());
+    for on in [true, false, true, false] {
+        click_switch(&mut h, "find_button");
+        assert_eq!(h.app.find.open, on, "Find button");
+    }
+    for on in [true, false, true, false] {
+        click_switch(&mut h, "palette_button");
+        assert_eq!(h.app.palette.is_some(), on, "palette button");
+    }
 }

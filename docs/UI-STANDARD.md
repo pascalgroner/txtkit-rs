@@ -51,6 +51,7 @@ Icons mark state or kind, never replace the name of a command.
 | Icon | Meaning | Where |
 | --- | --- | --- |
 | Page with a plus | the result opens in a new tab | menu entries |
+| Find, Command palette | switches: shown pressed while open, a second click closes | top bar, at the right |
 | Tree, line numbers, wrap, whitespace, line ends, column mode | view switches; shown pressed when on; tooltip says on or off | top bar, right of Redo |
 | Text and table | switch between text and grid | CSV bar |
 

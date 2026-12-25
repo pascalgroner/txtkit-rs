@@ -2199,6 +2199,9 @@ impl App {
                         if m.item_if(!ms.column, "Remove Duplicate Lines", "") {
                             ed.line_op(LineOp::RemoveDuplicates);
                         }
+                        if m.entry_hint(!ms.column, "Filter Single Occurrence Lines", "", "Keep only the lines that appear once; every repeated line goes, all its copies included") {
+                            ed.line_op(LineOp::SingleOccurrence);
+                        }
                     });
                     m.note("Selected lines, or all lines if nothing is selected");
                 });
@@ -2411,17 +2414,28 @@ impl App {
                 });
     }
 
-    /// Save, Undo, Redo, Column, Follow, Find buttons; `ui` lays out right to left.
+    /// Undo, Redo, Column, Follow, Find buttons; `ui` lays out right to left.
     fn action_buttons(&mut self, ui: &mut egui::Ui) {
         let a = self.active;
             let Some(t) = self.tabs.get(a) else { return };
-            let (can_undo, can_redo, follow, dirty) = (t.view.editor.can_undo(), t.view.editor.can_redo(), t.follow, t.view.editor.is_dirty());
-            if icon_button(ui, '\u{E756}', "Command palette (Ctrl+Shift+P)", true, false) {
-                self.open_palette();
+            let (can_undo, can_redo, follow) = (t.view.editor.can_undo(), t.view.editor.can_redo(), t.follow);
+            // Command palette and Find are switches: pressed while open, a second click closes.
+            let palette = self.palette.is_some();
+            if switch_button(ui, "palette_button", '\u{E756}', "Command palette (Ctrl+Shift+P)", palette) {
+                if palette {
+                    self.finish_palette(None);
+                } else {
+                    self.open_palette();
+                }
             }
-            if icon_button(ui, '\u{E721}', "Find (Ctrl+F)", true, false) {
+            let find = self.find.open;
+            if switch_button(ui, "find_button", '\u{E721}', "Find (Ctrl+F)", find) {
                 let t = &mut self.tabs[a];
-                self.find.open_panel(&t.view, false);
+                if find {
+                    self.find.close(&mut t.view);
+                } else {
+                    self.find.open_panel(&t.view, false);
+                }
             }
             if icon_button(ui, '\u{E81C}', "Follow file (Ctrl+Shift+F)", true, follow) {
                 self.toggle_follow(a);
@@ -2465,9 +2479,6 @@ impl App {
             }
             if icon_button(ui, '\u{E7A7}', "Undo (Ctrl+Z)", can_undo, false) {
                 self.tabs[a].view.editor.undo();
-            }
-            if icon_button(ui, '\u{E74E}', "Save (Ctrl+S)", dirty || self.tabs[a].path.is_none(), false) {
-                self.save_tab(a, false, None);
             }
     }
 
@@ -4008,6 +4019,17 @@ fn check_light(ui: &mut egui::Ui, count: usize) -> bool {
 }
 
 fn icon_button(ui: &mut egui::Ui, glyph: char, tip: &str, enabled: bool, selected: bool) -> bool {
+    icon_response(ui, glyph, tip, enabled, selected).clicked()
+}
+
+/// A bar button that switches something on and off. Its place is remembered under `name`.
+fn switch_button(ui: &mut egui::Ui, name: &str, glyph: char, tip: &str, on: bool) -> bool {
+    let response = icon_response(ui, glyph, &format!("{tip}, {}", if on { "on" } else { "off" }), true, on);
+    ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new(name), response.rect));
+    response.clicked()
+}
+
+fn icon_response(ui: &mut egui::Ui, glyph: char, tip: &str, enabled: bool, selected: bool) -> egui::Response {
     let has_icons = ui.fonts(|f| f.families().contains(&egui::FontFamily::Name(ICON_FAMILY.into())));
     let text = if has_icons {
         egui::RichText::new(glyph.to_string()).family(egui::FontFamily::Name(ICON_FAMILY.into())).size(16.0)
@@ -4020,7 +4042,7 @@ fn icon_button(ui: &mut egui::Ui, glyph: char, tip: &str, enabled: bool, selecte
         let color = if enabled { ui.style().interact(&response).fg_stroke.color } else { ui.visuals().weak_text_color() };
         paint_icon(ui.painter(), response.rect.center(), glyph, color);
     }
-    response.clicked()
+    response
 }
 
 /// Line drawing of the action bar glyphs (Segoe Fluent codes), 16 px box around `c`.
@@ -4073,12 +4095,6 @@ fn paint_icon(painter: &egui::Painter, c: egui::Pos2, glyph: char, color: egui::
             painter.add(egui::Shape::line(pts, s));
             painter.line_segment([end, end + egui::vec2(-3.0, -3.0)], s);
             painter.line_segment([end, end + egui::vec2(3.0, -3.0)], s);
-        }
-        '\u{E74E}' => {
-            // Save: floppy disk.
-            painter.rect_stroke(egui::Rect::from_min_max(at(-5.5, -5.5), at(5.5, 5.5)), 1.0, s);
-            painter.rect_stroke(egui::Rect::from_min_max(at(-3.0, -5.5), at(3.0, -2.0)), 0.0, s);
-            painter.rect_stroke(egui::Rect::from_min_max(at(-3.5, 1.0), at(3.5, 5.5)), 0.0, s);
         }
         _ => {}
     }

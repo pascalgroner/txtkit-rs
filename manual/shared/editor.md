@@ -28,7 +28,8 @@ unchanged unless you change them. Every command is one undo step.
 - Windows: the menu bar of the window is a system menu; its lists may reach beyond the window.
 - Linux: the menus open inside the window; in a small window a long menu scrolls.
 - In the system menus of macOS and Windows, **↗** marks an entry that opens its result in a new tab.
-- The button with the prompt sign in the top bar opens the command palette (`Ctrl+Shift+P`).
+- The **Find** button and the button with the prompt sign (command palette, `Ctrl+Shift+P`) in the top bar are switches:
+  coloured while open, a second click closes. Save with `Ctrl+S` or File > Save.
 - **Format Document** lays out JSON, XML, YAML and SQL, and aligns Markdown tables.
 - The **check light** is green when the file has no findings and red with their number; a click goes to the first.
 - Manipulation > This File: compare with the saved file or with another tab line by line, reload from disk (asks before it
@@ -38,7 +39,8 @@ unchanged unless you change them. Every command is one undo step.
 
 ## Lines and text
 
-- Lines menu: duplicate, delete, move, indent and join. Sort menu: sort and remove duplicate lines.
+- Lines menu: duplicate, delete, move, indent and join. Sort menu: sort, remove duplicate lines, and **Filter Single Occurrence Lines**, which keeps only the
+  lines that appear once (from `1 2 2 3 3 4 5`, one per line, `1 4 5` stay).
 - Formatting menu: modify lines with numbering, align, wrap, trim trailing whitespace.
 - Manipulation menu: case, split, filter and count lines.
 - Text clean-up for all file types: trim lines, normalise spaces, quotes and dashes, remove invisible characters.

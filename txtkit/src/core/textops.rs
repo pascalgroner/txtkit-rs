@@ -16,6 +16,8 @@ pub enum LineOp {
     Tabify,
     Untabify,
     RemoveDuplicates,
+    /// Keep only the lines that appear exactly once.
+    SingleOccurrence,
     SortNatural,
     SortNaturalDesc,
 }
@@ -69,6 +71,13 @@ pub fn apply_lines(op: LineOp, lines: Vec<String>) -> Vec<String> {
         LineOp::RemoveDuplicates => {
             let mut seen = std::collections::HashSet::new();
             lines.into_iter().filter(|l| seen.insert(l.clone())).collect()
+        }
+        LineOp::SingleOccurrence => {
+            let mut count = std::collections::HashMap::new();
+            for l in &lines {
+                *count.entry(l.clone()).or_insert(0_usize) += 1;
+            }
+            lines.into_iter().filter(|l| count[l] == 1).collect()
         }
         LineOp::SortNatural | LineOp::SortNaturalDesc => {
             let mut l = lines;
@@ -514,6 +523,7 @@ mod tests {
         assert_eq!(apply_lines(LineOp::StripLastChar, v(&["abc", ""])), v(&["ab", ""]));
         assert_eq!(apply_lines(LineOp::PadWithSpaces, v(&["a", "abc"])), v(&["a  ", "abc"]));
         assert_eq!(apply_lines(LineOp::RemoveDuplicates, v(&["a", "b", "a", "c", "b"])), v(&["a", "b", "c"]));
+        assert_eq!(apply_lines(LineOp::SingleOccurrence, v(&["1", "2", "2", "3", "3", "4", "5"])), v(&["1", "4", "5"]));
     }
 
     #[test]

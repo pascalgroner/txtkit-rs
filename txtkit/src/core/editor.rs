@@ -712,7 +712,11 @@ impl Editor {
 
     /// Apply a line command to the selected lines (or the whole document).
     pub fn line_op(&mut self, op: crate::core::textops::LineOp) {
-        let (l1, l2) = self.target_lines();
+        let (l1, mut l2) = self.target_lines();
+        // The empty "line" after the final line break is not a line to count: it would pair with a blank line.
+        if op == crate::core::textops::LineOp::SingleOccurrence && l2 > l1 && self.line_start(l2) == self.len() {
+            l2 -= 1;
+        }
         let lines = crate::core::textops::apply_lines(op, self.block_lines(l1, l2));
         let eol = self.doc.meta.eol.as_str();
         self.replace_line_block(l1, l2, &lines.join(eol));
@@ -1665,6 +1669,10 @@ mod tests {
         e.select_all();
         e.line_op(LineOp::RemoveDuplicates);
         assert_eq!(e.text(), "a2\na10\nb");
+        let mut once = self::ed("1\n\n2\n2\n\n3\n");
+        once.doc.meta.eol = crate::core::eol::Eol::Lf;
+        once.line_op(LineOp::SingleOccurrence);
+        assert_eq!(once.text(), "1\n3\n", "repeated blank lines go, the final line break stays");
         e.select_range(0, 2);
         e.text_op(TextOp::IncreaseNumber);
         assert_eq!(e.text(), "a3\na10\nb");

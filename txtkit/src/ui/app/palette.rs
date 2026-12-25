@@ -249,7 +249,7 @@ pub(super) fn commands(app: &App) -> Vec<Entry> {
             ed(a, |e| e.sort_lines(true, true));
         }
     });
-    for (label, op) in [("Sort Lines Natural", LineOp::SortNatural), ("Sort Lines Natural Descending", LineOp::SortNaturalDesc), ("Remove Duplicate Lines", LineOp::RemoveDuplicates)] {
+    for (label, op) in [("Sort Lines Natural", LineOp::SortNatural), ("Sort Lines Natural Descending", LineOp::SortNaturalDesc), ("Remove Duplicate Lines", LineOp::RemoveDuplicates), ("Filter Single Occurrence Lines", LineOp::SingleOccurrence)] {
         add(v, "Sort", label, "", move |a, _| {
             if sortable(a) {
                 ed(a, |e| e.line_op(op));
@@ -411,8 +411,9 @@ impl App {
             p.scroll = true;
         }
         p.sel = p.sel.min(hits.len().saturating_sub(1));
-        // Clicking outside the palette closes it.
-        let outside = ctx.input(|i| i.pointer.primary_pressed()) && ctx.pointer_interact_pos().is_some_and(|pos| !ctx.layer_id_at(pos).is_some_and(|l| l.id == egui::Id::new("palette")));
+        // Clicking outside the palette closes it; its button in the bar closes it itself.
+        let button: Option<egui::Rect> = ctx.data(|d| d.get_temp(egui::Id::new("palette_button")));
+        let outside = ctx.input(|i| i.pointer.primary_pressed()) && ctx.pointer_interact_pos().is_some_and(|pos| !button.is_some_and(|b| b.contains(pos)) && !ctx.layer_id_at(pos).is_some_and(|l| l.id == egui::Id::new("palette")));
         if esc || outside {
             self.finish_palette(None);
             return;
@@ -426,7 +427,7 @@ impl App {
         }
     }
 
-    fn finish_palette(&mut self, run: Option<(Run, &egui::Context)>) {
+    pub(super) fn finish_palette(&mut self, run: Option<(Run, &egui::Context)>) {
         self.palette = None;
         if let Some(t) = self.tabs.get_mut(self.active) {
             t.view.want_focus = true;

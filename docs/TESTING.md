@@ -114,7 +114,7 @@ window manager, real hardware).
 | MD007 | `core::mdlint` | |
 | MD008 | `core::mdlint` | |
 | APP-1 | app `vew8_app1_*`, `app1_*`; `ui::native_menu` tests (macOS) | every menu entry by click; macOS and Windows: system menu, each shortcut once, shortcut in a text field and a dialog, greyed entries, theme (Windows) |
-| APP-2 | | G: action bar icons |
+| APP-2 | app `app2_*` | G: action bar icons |
 | APP-3 | `ui::app::palette` matching; app `app3_app4_*` | |
 | APP-4 | app `app3_app4_*` | |
 | APP-5 | `core::settings`; app `app5_*`, `tab6_*` | G: each setting |
