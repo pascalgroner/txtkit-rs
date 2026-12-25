@@ -6,11 +6,10 @@ Versions are `0.9.<build>` until 1.0 (see README, "Version numbers"). Newest fir
 
 ### Added
 - Sort > Filter Single Occurrence Lines keeps only the lines that appear exactly once.
-Changed
-- The Find and command palette buttons in the top bar are switches: coloured while open, a second click closes.
-- The Save button left the top bar (File > Save and its key stay).
 
 ### Changed
+- The Find and command palette buttons in the top bar are switches: coloured while open, a second click closes.
+- The Save button left the top bar (File > Save and its key stay).
 - This File and Convert line endings moved to the Manipulation menu; Reopen Closed Tab sits below Open Recent.
 - Quick Open is now called Search and Open and has a Cancel button.
 - The command palette has a button in the top bar; its entry left the File menu (it stays in Help).
