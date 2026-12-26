@@ -7,7 +7,7 @@ This page records the decisions and the open tasks.
 
 | Topic | Decision |
 | --- | --- |
-| Menu and bar | Follow the tab's language: Markdown, SQL, later others. Other languages show neither. |
+| Menu and bar | Follow the tab's language: Markdown, SQL, JSON, XML, YAML, CSV. Other languages show neither. |
 | Dialects | T-SQL, PostgreSQL, Oracle, MySQL, MariaDB, SQLite, ANSI SQL; chosen per tab in the status bar. |
 | Initial dialect | `.pgsql`, `.psql`: PostgreSQL. `.pks`, `.pkb`, `.pls`, `.plsql`: Oracle. `.mysql`: MySQL. `.mariadb`: MariaDB. `.sql`, `.ddl`, `.dml`, `.tsql` and others: T-SQL. |
 | Scope of a tool | The selected lines, or all lines without a selection. One undo step. |
@@ -64,6 +64,7 @@ Xyz        'Xyz'           3        3
 - [x] TXT-8 Keep or delete lines that contain a text (EDT-23)
 - [x] TXT-9 Count how often each line occurs (EDT-23)
 - [x] TXT-10 Report of unusual characters (EDT-23)
+- [x] TXT-11 Sort > Filter Single Occurrence Lines: keep only the lines that appear exactly once (EDT-8)
 - [x] XML tools: format, minify, validate with place, path at cursor, remove comments, escape (EDT-21)
 - [x] CSV-1 CSV and TSV tools: format, trim, quotes per column, column order, check, SQL INSERT and UPDATE, JSON both ways, Excel files (EDT-18)
 - [x] CSV-2 Sort rows by a column, keep or remove rows, align columns, lines with a wrong number of fields marked while typing (EDT-18)
@@ -72,11 +73,11 @@ Xyz        'Xyz'           3        3
 - [x] YAML-2 Compare two YAML files (structure, ignoring order and comments)
 - [x] YAML-3 Outline tree of a YAML file, like the JSON tree
 - [x] YAML-4 Query by path (`spec.containers[*].image`)
-- [x] YAML-4b Set a value at a path (text edit that keeps comments); open: add a missing key
+- [x] YAML-4b Set a value at a path (text edit that keeps comments); a missing last key is added
 - [x] YAML-5 Check against a schema (JSON Schema in a JSON or YAML tab; the Kubernetes and Compose schemas are not shipped)
-- [ ] YAML-6 Kubernetes helpers (done: kinds, names and missing fields; open: ConfigMap binary data, label and selector checks, image list)
+- [ ] YAML-6 Kubernetes helpers (done: kinds, names and missing fields, image list; open: ConfigMap binary data, label and selector checks)
 - [x] YAML-7 Environment lists: `KEY=value` lines to a YAML map or Compose `environment:` and back; sort and de-duplicate
-- [ ] YAML-8 Folding of blocks and Go to key (jump by path)
+- [ ] YAML-8 Folding of blocks (Go to Path is done)
 - [ ] YAML-9 Remove or add comments for a selection; convert between block and flow style
 - [ ] CSV-4 Later: find duplicate rows, split or merge columns
 - [x] JSON-1 Format, minify, sort names, validate, path, string escaping, comments, JSON Lines (EDT-16)
@@ -116,7 +117,7 @@ few days, L more. The rules they rest on are in [UI-STANDARD.md](UI-STANDARD.md)
 | X-15 | Done (2026-12-23): one path dialog. Was: One shared dialog for "path" and "path = value" (JSON query, YAML query, set value, go to) for JSON, YAML and XML. | S |
 | X-16 | Done (2026-12-23): CSV and SQL problems in the info bar. Was: Show the live problem in the info bar for CSV (field count, unclosed quote) and SQL (once X-9 gives it live checks) as JSON, XML and YAML do. | S |
 | X-17 | Done (2026-12-23): Format Document and check light. Was: Top bar (all file types): a "Format Document" button that runs the Format of the file type (JSON, XML, YAML, SQL, Markdown tables) and a "Check" light that shows the state of the live check (green, red with the count). | M |
-| X-18 | Done (2026-12-23): File > This File (pin stays on the tab). Was: Top bar: Reload from disk, Pin tab, Copy file path, Open containing folder as icons or in one "File" drop-down. | S |
+| X-18 | Done (2026-12-23): Manipulation > This File (pin stays on the tab). Was: Top bar: Reload from disk, Pin tab, Copy file path, Open containing folder as icons or in one "File" drop-down. | S |
 | X-19 | Done (2026-12-23): compare with saved and with a tab. Was: Top bar: Compare with the saved file (diff of unsaved changes) and Compare with another tab for every file type. | M |
 | X-20 | Done (2026-12-23): status bar facts. Was: Status bar: word and character count for the selection, the path at the caret (JSON, YAML, XML) and the number of documents (YAML). | S |
 | X-21 | Done (2026-12-23): CSV duplicates, split, merge; JSON flatten; SQL one line. Was: CSV: find duplicate rows by chosen columns and remove them; split and merge columns (CSV-4). JSON: Flatten and Unflatten (`a.b.c=value`), Set Value at Path like YAML. SQL: lint for implicit joins, statement outline, copy a statement as one line. | M |

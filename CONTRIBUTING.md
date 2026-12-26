@@ -7,7 +7,7 @@ Thanks for helping. The project is MIT licensed; by contributing you agree that 
 ```text
 git clone https://github.com/pascalgroner/txtkit-rs.git
 cd txtkit-rs
-git config core.hooksPath .githooks     # build number hook (optional for contributors)
+git config core.hooksPath .githooks     # build number and pre-push lint hooks (optional for contributors)
 cd txtkit
 cargo test
 cargo clippy --all-targets

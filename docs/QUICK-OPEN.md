@@ -27,6 +27,7 @@ the command palette.
 +------------------------------------------------------------------------+
 | (o) Searching... 1 204 files in 37 folders  \\server\share\x  [Stop]    |
 | Enter open . Ctrl+Enter open and stay . Tab complete . Alt+1..9 . Esc  |
+|                                                             [Cancel]   |
 ```
 
 ## 2. Behaviour
@@ -50,7 +51,7 @@ the command palette.
 - **Limits:** 50 000 files and 2 000 results; `.git`, `.svn`, `.hg`, `node_modules`, `target`, `__pycache__`, `.vs`,
   `.idea` are skipped; linked folders are not followed.
 - **Keyboard first:** every action works without the mouse; Esc stops a search, a second Esc closes and the text gets
-  the focus back. A click outside closes.
+  the focus back. **Cancel** closes without opening; a click outside closes too.
 - **File > Open Recent:** last 10 files, favourite folders, recent folders (open the system dialog there), Clear Recent.
 
 ## 3. Tasks

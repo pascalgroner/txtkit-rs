@@ -2,7 +2,7 @@
 
 Status: the preview (P1 and P2) is built, see MD-8 in [SPECIFICATION.md](SPECIFICATION.md). Differences from the plan below: no bold font was added (bold text is painted twice, half a pixel apart), and highlighting, task boxes and tables are drawn by the preview itself. The live view (L1 to L3) starts after the preview has been tried.
 
-Status: proposal, nothing implemented. Relates to request R-10 in [SPECIFICATION.md](SPECIFICATION.md).
+The analysis below is the plan as written before the preview was built; the live view is still a proposal. It relates to request R-10 in [SPECIFICATION.md](SPECIFICATION.md).
 [PRD.md](PRD.md) lists a WYSIWYG mode as a non-goal for 1.0, so starting it means changing that line.
 
 ## What is wanted

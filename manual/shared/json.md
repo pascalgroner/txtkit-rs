@@ -28,7 +28,7 @@ digits, escapes and the order of names stay unless you sort them.
 
 ## Menu and action bar
 
-The action bar has the five commands that help most: Check, Format, Minify, Sort and Query. The JSON menu has all of them.
+The action bar has the five commands that help most: Check, Format, Minify, Sort All and Query. The JSON menu has all of them.
 
 | Menu part | Commands |
 | --- | --- |
@@ -50,7 +50,7 @@ The action bar has the five commands that help most: Check, Format, Minify, Sort
 | Query by Path | Opens the matches in a new tab |
 | Compare with Another Tab | Lists removed, added and changed paths |
 | Validate Against Schema | Checks against a schema held in another tab |
-| Decode Value at Cursor | Shows a Unix time as a date, opens a token with its parts |
+| Decode Value | Shows a Unix time as a date, opens a token with its parts |
 | JSON Lines | Converts between JSON Lines and an array |
 
 Array of objects to CSV and to SQL: see [Conversion](convert.md).

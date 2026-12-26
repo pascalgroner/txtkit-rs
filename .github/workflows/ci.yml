@@ -40,6 +40,7 @@ jobs:
         run: |
           python3 ../tools/build_help.py --check
           python3 ../tools/doc_check.py status
-          python3 -m unittest discover -s ../tools -p 'test_doc_check.py'
+          python3 -m unittest discover -s ../tools -p 'test_*.py'
+          python3 ../tools/release_notes.py --pending
       - run: cargo test --locked
       - run: cargo clippy --locked --all-targets -- -D warnings

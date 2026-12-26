@@ -6,8 +6,8 @@
     python tools/release_notes.py --pending
 
 Fragments: every change brings one small file `docs/changes/<name>.md` instead of editing CHANGELOG.md
-(parallel work then never conflicts). The first line is the category (Added, Changed, Fixed, Installers,
-Removed, Security), the other lines are the bullets. `--collect` joins all fragments into a new section
+(parallel work then never conflicts). A line with the category (Added, Changed, Fixed, Installers,
+Removed, Security) is followed by its bullets; one file may hold several categories. `--collect` joins all fragments into a new section
 `## [VERSION] - DATE` at the top of CHANGELOG.md and deletes them; `--pending` prints what would be joined.
 
 Prints the sections newer than LAST_RELEASED up to VERSION (without LAST_RELEASED: VERSION
@@ -52,16 +52,28 @@ def notes(changelog, version, last=None):
 
 
 def read_fragments(folder):
-    """[(file name, category, bullet lines)] for every fragment, sorted by name. README.md is not one."""
+    """[(file name, category, bullet lines)] for every category of every fragment, sorted by file name.
+    README.md is not a fragment. A line that is neither a category, a bullet nor an indented continuation
+    is refused, so that nothing reaches the changelog by accident."""
     found = []
     for f in sorted(folder.glob("*.md")):
         if f.name.lower() == "readme.md":
             continue
-        lines = [l.rstrip() for l in f.read_text(encoding="utf-8").splitlines()]
-        lines = [l for l in lines if l.strip()]
-        if len(lines) < 2 or lines[0].startswith(("-", "#")):
-            raise ValueError(f"{f.name}: first line must be the category, then bullets")
-        found.append((f.name, lines[0].strip(), lines[1:]))
+        blocks = []
+        for n, line in enumerate(f.read_text(encoding="utf-8").splitlines(), 1):
+            line = line.rstrip()
+            if not line:
+                continue
+            word = line[4:].strip() if line.startswith("### ") else line
+            if word in ORDER:
+                blocks.append((word, []))
+            elif blocks and (line.startswith("- ") or (line.startswith("  ") and blocks[-1][1])):
+                blocks[-1][1].append(line)
+            else:
+                raise ValueError(f"{f.name}, line {n}: expected a category ({', '.join(ORDER)}) or a bullet below one")
+        if not blocks or any(not bullets for _, bullets in blocks):
+            raise ValueError(f"{f.name}: every category needs at least one bullet")
+        found.extend((f.name, category, bullets) for category, bullets in blocks)
     return found
 
 
@@ -105,9 +117,10 @@ def main(argv):
         eol = "\r\n" if "\r\n" in text else "\n"
         new = collect(text.replace("\r\n", "\n"), argv[1], date, fragments)
         path.write_bytes(new.replace("\n", eol).encode("utf-8"))
-        for name, _, _ in fragments:
+        names = sorted({name for name, _, _ in fragments})
+        for name in names:
             (FRAGMENTS / name).unlink()
-        print(f"{len(fragments)} fragments joined into CHANGELOG.md {argv[1]}")
+        print(f"{len(names)} fragments joined into CHANGELOG.md {argv[1]}")
         return
     if len(argv) not in (1, 2):
         sys.exit(__doc__)

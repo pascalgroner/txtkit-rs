@@ -23,18 +23,22 @@
    `python tools/release_notes.py <version> <last released version>`.
 2. Regenerate `THIRD-PARTY-NOTICES.md` if dependencies changed: `cd txtkit && cargo metadata --format-version 1 --locked > ../meta.json`, then `python tools/gen_third_party.py meta.json` (delete `meta.json` afterwards).
 3. Make sure `python3 tools/build_help.py --check` reports no error (the help pages match the release), `cargo test` and `cargo clippy --all-targets` pass and CI on `main` is green; run the [manual checklist](TESTING.md) for the platforms you can.
+   The hook `.githooks/pre-push` lints for macOS, Linux and Windows before a push that changes the program.
 4. **Dry run first.** Start the `Release` workflow by hand (Actions > Release > Run workflow, branch `main`; or
    `gh workflow run release.yml --ref main`) and wait until every required build job is green. The dry run builds
    all platforms and installers but has no release step. Pull requests that change `tools/make_dmg.py`,
    `tools/build_installer.py`, `tools/package.py`, `packaging/**`, `branding/**` or the workflow run it on their own.
    Never tag before the dry run of the commit to be tagged is green (release 0.9.67 failed on CI because a tool
    existed only on the developer's Mac).
+   Then check its packages, preferably on a Mac: `gh run download <run id> --dir dist/dry` and
+   `python3 tools/check_release.py dist/dry`. A green build does not prove that the packages work.
 5. Tag the commit that carries the version and push the tag:
    `git tag v0.9.41 && git push origin v0.9.41`. The tag must equal `v` + the version in `Cargo.toml`; the workflow checks this.
 6. The `Release` workflow creates a release only for such a tag. It builds all platforms, creates the GitHub release **v<version>** with one archive per platform plus
    `SHA256SUMS`, and writes `version.json` on the default branch (that is what File > About > Check new Version reads).
    If branch protection forbids the bot's push, merge a small pull request with the new `version.json` instead.
-7. Open the release page and check the archives and the text.
+7. Open the release page and check the text. Check the published files too:
+   `gh release download v<version> --dir dist/<version>` and `python3 tools/check_release.py dist/<version> --version <version>`.
 
 ## Download layout on GitHub
 

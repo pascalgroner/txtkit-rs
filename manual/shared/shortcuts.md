@@ -2,7 +2,8 @@
 # Keyboard shortcuts
 
 Help > Keyboard Shortcuts lists every command with its key, grouped and with a filter. The command palette
-(`Ctrl+Shift+P`) finds every command by name and shows its key. The commands of every file type (CSV,
+(`Ctrl+Shift+P`) finds every command by name and shows its key. Its button in the top bar, like the **Find** button,
+is a switch: coloured while open, a second click closes it. The commands of every file type (CSV,
 JSON, XML, YAML, SQL, Markdown) are in the palette with the type as prefix, for example `YAML: Sort Keys at Cursor`.
 The commands of Manipulation > This File are listed by their menu text in the group File, for example Format Document or
 Compare with Saved File. They have no key of their own.

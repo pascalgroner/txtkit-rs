@@ -8,7 +8,8 @@ Added
 - One bullet per change, written for users.
 ```
 
-The first line is the category: `Added`, `Changed`, `Fixed`, `Installers`, `Removed` or `Security`.
+A category line is `Added`, `Changed`, `Fixed`, `Installers`, `Removed` or `Security`, followed by its bullets. One file may
+hold several categories. Any other line is refused; CI checks this on every push.
 
 Before a release: `python tools/release_notes.py --pending` shows what is waiting; `python tools/release_notes.py --collect <version>`
 joins the fragments into a new `## [<version>]` section of `CHANGELOG.md` and deletes them. Commit that with the version bump.

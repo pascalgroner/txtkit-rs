@@ -25,6 +25,16 @@ class Fragments(unittest.TestCase):
         with self.assertRaises(ValueError):
             rn.read_fragments(self.make({"a.md": "- no category\n"}))
 
+    def test_one_fragment_with_several_categories(self):
+        d = self.make({"a.md": "Added\n- y\n\n### Changed\n- x\n  more\n"})
+        got = rn.read_fragments(d)
+        self.assertEqual([(c, b) for _, c, b in got], [("Added", ["- y"]), ("Changed", ["- x", "  more"])])
+
+    def test_stray_lines_are_refused(self):
+        for text in ("Added\n- y\nChangd\n- x\n", "Added\n- y\nChanged\n", "Added\nplain text\n", ""):
+            with self.assertRaises(ValueError, msg=repr(text)):
+                rn.read_fragments(self.make({"a.md": text}))
+
     def test_render_orders_categories(self):
         frags = [("1", "Fixed", ["- f"]), ("2", "Added", ["- a"]), ("3", "Zeta", ["- z"]), ("4", "Added", ["- a2"])]
         text = rn.render("0.9.3", "2026-01-03", frags)

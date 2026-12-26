@@ -1,0 +1,30 @@
+#!/bin/sh
+# Before a push: lint for every system, so code behind a system switch cannot break unnoticed.
+# Lints the working tree. Runs only when a pushed branch changes files under txtkit/.
+# Targets that are not installed are skipped with a note: rustup target add <target>
+# Skip for a single push:  SKIP_LINT=1 git push ...
+[ -n "$SKIP_LINT" ] && exit 0
+cd "$(git rev-parse --show-toplevel)" || exit 0
+needed=""
+while read -r ref sha _ old; do
+    case "$ref" in refs/tags/*) continue ;; esac
+    case "$sha" in *[!0]*) ;; *) continue ;; esac   # a deleted branch
+    if git cat-file -e "$old^{commit}" 2>/dev/null && git diff --quiet "$old" "$sha" -- txtkit; then
+        continue
+    fi
+    needed=1
+done
+[ -z "$needed" ] && exit 0
+command -v cargo >/dev/null 2>&1 || { echo "pre-push: cargo not found, not linted"; exit 0; }
+cd txtkit || exit 1
+installed=$(rustup target list --installed 2>/dev/null)
+echo "pre-push: clippy for this system"
+cargo clippy --locked --all-targets -- -D warnings || exit 1
+for target in x86_64-unknown-linux-gnu x86_64-pc-windows-msvc; do
+    if echo "$installed" | grep -qx "$target"; then
+        echo "pre-push: clippy for $target"
+        cargo clippy --locked --target "$target" -- -D warnings || exit 1
+    else
+        echo "pre-push: $target is not installed, not linted (rustup target add $target)"
+    fi
+done

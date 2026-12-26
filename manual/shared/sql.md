@@ -50,7 +50,7 @@ The action bar has the five commands that help most: the quoted list (`'a',`), `
 | Menu part | Commands |
 | --- | --- |
 | In the menu | Lint, Format Statement, Remove Comments |
-| Lists | Quoted List, Number List, Values for IN, List on One Line, Back to Plain Lines, Quote Every Name |
+| Lists | Quoted List, Number List, Values for IN, List on One Line, Back to Plain Lines, Quote Every Name in a List |
 | Rows and Statements | Insert Rows, INSERT Statement from Header and Rows, Rows as SELECT UNION ALL |
 | Names and Keywords | Keywords to UPPER or lower case, Remove Quotes Around Names, Names in the Quotes of This Dialect |
 | Convert | Convert T-SQL and PostgreSQL, Script to String (three forms), String in Program Code to Script |
