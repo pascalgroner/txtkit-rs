@@ -3,6 +3,7 @@ pub mod csvjson;
 pub mod csvmore;
 pub mod jsonedit;
 pub mod jsonextra;
+pub mod openinbox;
 pub mod overview;
 pub mod textdiff;
 pub mod xmledit;

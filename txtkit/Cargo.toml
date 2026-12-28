@@ -1,6 +1,6 @@
 [package]
 name = "txtkit"
-version = "0.9.145"
+version = "0.9.146"
 edition = "2021"
 rust-version = "1.89"
 description = "txtkit: a compact cross-platform text editor with first-class Markdown"
@@ -21,7 +21,7 @@ path = "src/main.rs"
 [features]
 default = ["gui"]
 # The GUI is optional so the core builds and tests fast.
-gui = ["dep:eframe", "dep:rfd", "dep:arboard", "dep:image", "dep:objc2", "dep:objc2-app-kit", "dep:objc2-foundation"]
+gui = ["dep:eframe", "dep:rfd", "dep:arboard", "dep:image", "dep:block2", "dep:objc2", "dep:objc2-app-kit", "dep:objc2-foundation"]
 advanced-regex = ["dep:fancy-regex"]
 
 [dependencies]
@@ -56,9 +56,10 @@ muda = { version = "0.19", default-features = false }
 # Quit handling on macOS; the window library already builds these.
 [target.'cfg(target_os = "macos")'.dependencies]
 muda = { version = "0.19", default-features = false }
+block2 = { version = "0.5", optional = true }
 objc2 = { version = "0.5.2", optional = true }
 objc2-app-kit = { version = "0.2.2", optional = true, default-features = false, features = ["std", "NSApplication", "NSEvent", "NSResponder", "NSWindow"] }
-objc2-foundation = { version = "0.2.2", optional = true, default-features = false, features = ["std", "NSArray", "NSThread", "NSObject"] }
+objc2-foundation = { version = "0.2.2", optional = true, default-features = false, features = ["std", "block2", "NSArray", "NSNotification", "NSObject", "NSOperation", "NSString", "NSThread", "NSURL"] }
 
 [dev-dependencies]
 proptest = "1"

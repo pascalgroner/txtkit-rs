@@ -2,6 +2,7 @@
 //! the window. When there is something to ask, the quit is held back and the window is closed
 //! instead, which shows the usual prompt; otherwise it goes through and `on_exit` saves.
 
+use std::ffi::CStr;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use objc2::rc::Retained;
@@ -43,22 +44,26 @@ extern "C" fn should_terminate(_delegate: &AnyObject, _cmd: Sel, app: &NSApplica
 /// Add `applicationShouldTerminate:` to the window library's application delegate, which has none.
 /// Call once the event loop exists.
 pub fn install() {
-    let Some(mtm) = MainThreadMarker::new() else { return };
+    let method: extern "C" fn(&AnyObject, Sel, &NSApplication) -> NSApplicationTerminateReply = should_terminate;
+    // SAFETY: the function matches the method's signature, NSUInteger (id, SEL, id).
+    let added = unsafe { add_to_delegate(sel!(applicationShouldTerminate:), std::mem::transmute::<extern "C" fn(&AnyObject, Sel, &NSApplication) -> NSApplicationTerminateReply, unsafe extern "C" fn()>(method), c"Q@:@") };
+    if !added {
+        crate::applog::warn("applicationShouldTerminate: not added: Quit does not ask about unsaved changes");
+    }
+}
+
+/// Add a method to the class of the window library's application delegate, which lacks it.
+///
+/// # Safety
+/// `imp` must be a function with the signature that `types` and `selector` describe.
+pub(super) unsafe fn add_to_delegate(selector: Sel, imp: unsafe extern "C" fn(), types: &CStr) -> bool {
+    let Some(mtm) = MainThreadMarker::new() else { return false };
     // SAFETY: reading the delegate on the main thread.
-    let Some(delegate) = (unsafe { NSApplication::sharedApplication(mtm).delegate() }) else {
-        crate::applog::warn("no application delegate: Quit does not ask about unsaved changes");
-        return;
-    };
+    let Some(delegate) = (unsafe { NSApplication::sharedApplication(mtm).delegate() }) else { return false };
     // SAFETY: every protocol object is an Objective-C object.
     let delegate: &AnyObject = unsafe { &*(Retained::as_ptr(&delegate).cast::<AnyObject>()) };
     let class: *const AnyClass = delegate.class();
-    let method: extern "C" fn(&AnyObject, Sel, &NSApplication) -> NSApplicationTerminateReply = should_terminate;
-    // SAFETY: the function matches the method's signature, NSUInteger (id, SEL, id).
-    let added = unsafe {
-        let imp: unsafe extern "C" fn() = std::mem::transmute(method);
-        ffi::class_addMethod(class as *mut ffi::objc_class, sel!(applicationShouldTerminate:).as_ptr(), Some(imp), c"Q@:@".as_ptr())
-    };
-    if added == ffi::NO {
-        crate::applog::warn("applicationShouldTerminate: exists already: Quit does not ask about unsaved changes");
-    }
+    // SAFETY: the caller guarantees that `imp` fits; the class lives as long as the program.
+    let added = unsafe { ffi::class_addMethod(class as *mut ffi::objc_class, selector.as_ptr(), Some(imp), types.as_ptr()) };
+    added != ffi::NO
 }

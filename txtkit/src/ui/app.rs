@@ -749,6 +749,17 @@ impl App {
         });
     }
 
+    /// Files opened from Finder while starting or running.
+    #[cfg(target_os = "macos")]
+    fn poll_system_opens(&mut self, ctx: &egui::Context) {
+        let paths = crate::ui::macos_open::INBOX.take();
+        if !paths.is_empty() {
+            self.open_paths(ctx, paths);
+            ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(false));
+            ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
+        }
+    }
+
     fn open_paths(&mut self, ctx: &egui::Context, paths: Vec<PathBuf>) {
         for p in paths {
             let p = std::path::absolute(&p).unwrap_or(p);
@@ -3576,6 +3587,8 @@ impl App {
             }
         }
         self.poll_instance(ctx);
+        #[cfg(target_os = "macos")]
+        self.poll_system_opens(ctx);
         self.handle_shortcuts(ctx);
         self.handle_zoom(ctx);
         self.handle_search_shortcuts(ctx);
@@ -4219,6 +4232,8 @@ pub fn run(opts: Options) -> eframe::Result<()> {
         viewport: egui::ViewportBuilder::default().with_icon(window_icon()).with_inner_size([w, h]).with_min_inner_size([320.0, 200.0]).with_maximized(opts.settings.window_maximized),
         ..Default::default()
     };
+    #[cfg(target_os = "macos")]
+    crate::ui::macos_open::install();
     eframe::run_native(
         "txtkit",
         native,
@@ -4227,6 +4242,11 @@ pub fn run(opts: Options) -> eframe::Result<()> {
             apply_style(&cc.egui_ctx);
             #[cfg(target_os = "macos")]
             crate::ui::macos_quit::install();
+            #[cfg(target_os = "macos")]
+            {
+                let ctx = cc.egui_ctx.clone();
+                crate::ui::macos_open::INBOX.set_wake(move || ctx.request_repaint());
+            }
             #[allow(unused_mut)]
             let mut app = App::new(&cc.egui_ctx, opts);
             #[cfg(any(target_os = "macos", windows))]

@@ -9,6 +9,8 @@ pub mod editor_view;
 #[cfg(feature = "gui")]
 pub mod find_panel;
 #[cfg(all(feature = "gui", target_os = "macos"))]
+mod macos_open;
+#[cfg(all(feature = "gui", target_os = "macos"))]
 mod macos_quit;
 #[cfg(any(target_os = "macos", windows))]
 mod native_menu;

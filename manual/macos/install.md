@@ -6,4 +6,10 @@
 2. Open it and drag txtkit onto Applications.
 3. The app is not notarised. At the first start right-click `txtkit.app`, choose Open and confirm.
 
-The app runs on Intel and Apple silicon Macs. Settings > System adds a `txtkit` command for the terminal.
+The app runs on Intel and Apple silicon Macs.
+
+## Open files from Finder
+
+Right-click a text or source file, choose **Open With**, then **txtkit**. Dropping a file on the Dock icon and
+`open -a txtkit <file>` work too. The file opens in a new tab of the running window.
+ Settings > System adds a `txtkit` command for the terminal.

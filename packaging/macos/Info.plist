@@ -17,6 +17,8 @@
   <key>NSHighResolutionCapable</key><true/>
   <key>NSSupportsAutomaticGraphicsSwitching</key><true/>
   <key>CFBundleDocumentTypes</key>
+  <!-- Two entries: macOS ignores the extensions of an entry that names content types, and many of
+       these extensions (.toml, .ini, .cfg) have no system content type. -->
   <array>
     <dict>
       <key>CFBundleTypeName</key><string>Text document</string>
@@ -29,29 +31,96 @@
         <string>public.source-code</string>
         <string>net.daringfireball.markdown</string>
       </array>
+    </dict>
+    <dict>
+      <key>CFBundleTypeName</key><string>Text or source file</string>
+      <key>CFBundleTypeRole</key><string>Editor</string>
+      <key>LSHandlerRank</key><string>Alternate</string>
       <key>CFBundleTypeExtensions</key>
       <array>
-          <string>txt</string>
-          <string>text</string>
-          <string>md</string>
-          <string>markdown</string>
-          <string>mdown</string>
-          <string>log</string>
-          <string>json</string>
-          <string>yml</string>
-          <string>yaml</string>
-          <string>toml</string>
-          <string>ini</string>
-          <string>cfg</string>
-          <string>conf</string>
-          <string>xml</string>
-          <string>csv</string>
-          <string>sql</string>
-          <string>rs</string>
-          <string>py</string>
-          <string>js</string>
-          <string>ts</string>
-          <string>sh</string>
+        <string>txt</string>
+        <string>text</string>
+        <string>log</string>
+        <string>logs</string>
+        <string>errlog</string>
+        <string>trace</string>
+        <string>md</string>
+        <string>markdown</string>
+        <string>mdown</string>
+        <string>rs</string>
+        <string>c</string>
+        <string>h</string>
+        <string>cpp</string>
+        <string>cc</string>
+        <string>cxx</string>
+        <string>hpp</string>
+        <string>hh</string>
+        <string>hxx</string>
+        <string>cs</string>
+        <string>java</string>
+        <string>js</string>
+        <string>mjs</string>
+        <string>cjs</string>
+        <string>jsx</string>
+        <string>ts</string>
+        <string>tsx</string>
+        <string>py</string>
+        <string>pyw</string>
+        <string>go</string>
+        <string>php</string>
+        <string>rb</string>
+        <string>sh</string>
+        <string>bash</string>
+        <string>zsh</string>
+        <string>bat</string>
+        <string>cmd</string>
+        <string>ps1</string>
+        <string>psm1</string>
+        <string>sql</string>
+        <string>ddl</string>
+        <string>dml</string>
+        <string>tsql</string>
+        <string>pgsql</string>
+        <string>psql</string>
+        <string>pks</string>
+        <string>pkb</string>
+        <string>pls</string>
+        <string>plsql</string>
+        <string>mysql</string>
+        <string>mariadb</string>
+        <string>html</string>
+        <string>htm</string>
+        <string>xhtml</string>
+        <string>xml</string>
+        <string>xsd</string>
+        <string>xsl</string>
+        <string>svg</string>
+        <string>csproj</string>
+        <string>config</string>
+        <string>resx</string>
+        <string>css</string>
+        <string>json</string>
+        <string>jsonc</string>
+        <string>jsonl</string>
+        <string>ndjson</string>
+        <string>yml</string>
+        <string>yaml</string>
+        <string>toml</string>
+        <string>ini</string>
+        <string>cfg</string>
+        <string>conf</string>
+        <string>csv</string>
+        <string>tsv</string>
+        <string>tab</string>
+        <string>psv</string>
+        <string>diff</string>
+        <string>patch</string>
+        <string>mk</string>
+        <string>mak</string>
+        <string>lua</string>
+        <string>pl</string>
+        <string>pm</string>
+        <string>tex</string>
       </array>
     </dict>
   </array>

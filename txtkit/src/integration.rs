@@ -590,6 +590,17 @@ mod tests {
     }
 
     #[test]
+    fn the_mac_bundle_offers_the_same_types() {
+        let plist = include_str!("../../packaging/macos/Info.plist");
+        let missing: Vec<_> = KNOWN_TYPES.split(',').filter(|e| !plist.contains(&format!("<string>{}</string>", &e[1..]))).collect();
+        assert!(missing.is_empty(), "missing in Info.plist: {missing:?}");
+        // macOS ignores the extensions of an entry that also names content types.
+        for entry in plist.split("<dict>") {
+            assert!(!(entry.contains("LSItemContentTypes") && entry.contains("CFBundleTypeExtensions")), "{entry}");
+        }
+    }
+
+    #[test]
     fn the_installer_uses_the_same_types() {
         let script = include_str!("../../packaging/windows/installer.iss");
         assert!(script.contains(&format!("#define KnownTypes \"{KNOWN_TYPES}\"")));
