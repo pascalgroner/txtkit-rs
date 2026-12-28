@@ -57,13 +57,17 @@ Set them with `gh`, which asks for each secret value without showing it:
 
 ```sh
 gh variable set MACOS_SIGN_IDENTITY --body "Developer ID Application: <name> (<team id>)"
-base64 -i certificate.p12 | gh secret set MACOS_CERTIFICATE_P12
+test -s certificate.p12 && base64 -i certificate.p12 | gh secret set MACOS_CERTIFICATE_P12
 gh secret set MACOS_CERTIFICATE_PASSWORD
 gh secret set APPLE_ID
 gh secret set APPLE_APP_PASSWORD
 ```
 
-Delete `certificate.p12` afterwards. A manual dry run and a tag sign; a tag fails when the variable is missing.
+Without `test -s`, a missing file stores an empty secret and `gh` still reports success. Delete `certificate.p12`
+afterwards. A manual dry run and a tag sign; a tag fails when the variable is missing.
+
+Before the macOS build, `tools/ci_signing.sh check` tries the certificate and the Apple login and names the setting
+that is wrong. Only one manual dry run runs at a time: a new one cancels the old one. A tag is never cancelled.
 
 A signed package built on a Mac, with a profile stored once by `xcrun notarytool store-credentials <profile>`:
 

@@ -25,7 +25,13 @@ on:
       - "tools/build_installer.py"
       - "tools/package.py"
       - "tools/macos_sign.py"
+      - "tools/ci_signing.sh"
       - "branding/**"
+
+# One dry run at a time: a new one cancels the old one. A tag is never cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'workflow_dispatch' && github.ref_type != 'tag' && 'dry-run' || github.ref }}
+  cancel-in-progress: ${{ github.ref_type != 'tag' }}
 
 permissions:
   contents: read
@@ -77,6 +83,15 @@ jobs:
         if: matrix.os_name == 'macos' && github.ref_type == 'tag' && vars.MACOS_SIGN_IDENTITY == ''
         run: |
           echo "set the variable MACOS_SIGN_IDENTITY and the signing secrets (docs/RELEASING.md)"; exit 1
+      - name: The signing secrets work (before the build)
+        if: matrix.os_name == 'macos' && github.event_name != 'pull_request' && vars.MACOS_SIGN_IDENTITY != ''
+        env:
+          MACOS_SIGN_IDENTITY: ${{ vars.MACOS_SIGN_IDENTITY }}
+          MACOS_CERTIFICATE_P12: ${{ secrets.MACOS_CERTIFICATE_P12 }}
+          MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+        run: bash tools/ci_signing.sh check
       - name: Linux build libraries
         if: matrix.os_name == 'linux'
         run: |
@@ -127,30 +142,12 @@ jobs:
       - name: macOS signing certificate and notary login
         if: matrix.os_name == 'macos' && github.event_name != 'pull_request' && vars.MACOS_SIGN_IDENTITY != ''
         env:
-          IDENTITY: ${{ vars.MACOS_SIGN_IDENTITY }}
-          CERTIFICATE_P12: ${{ secrets.MACOS_CERTIFICATE_P12 }}
-          CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+          MACOS_SIGN_IDENTITY: ${{ vars.MACOS_SIGN_IDENTITY }}
+          MACOS_CERTIFICATE_P12: ${{ secrets.MACOS_CERTIFICATE_P12 }}
+          MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
           APPLE_ID: ${{ secrets.APPLE_ID }}
           APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
-        run: |
-          keychain="$RUNNER_TEMP/signing.keychain-db"
-          keychain_password=$(openssl rand -hex 24)
-          security create-keychain -p "$keychain_password" "$keychain"
-          security set-keychain-settings -lut 3600 "$keychain"
-          security unlock-keychain -p "$keychain_password" "$keychain"
-          printf '%s' "$CERTIFICATE_P12" | base64 --decode > "$RUNNER_TEMP/certificate.p12"
-          security import "$RUNNER_TEMP/certificate.p12" -k "$keychain" -P "$CERTIFICATE_PASSWORD" -T /usr/bin/codesign
-          rm "$RUNNER_TEMP/certificate.p12"
-          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$keychain_password" "$keychain" > /dev/null
-          security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
-          team=${IDENTITY##*\(}
-          xcrun notarytool store-credentials txtkit --apple-id "$APPLE_ID" --password "$APPLE_APP_PASSWORD" \
-            --team-id "${team%\)}" --keychain "$keychain"
-          {
-            echo "MACOS_SIGN_IDENTITY=$IDENTITY"
-            echo "MACOS_NOTARY_PROFILE=txtkit"
-            echo "MACOS_NOTARY_KEYCHAIN=$keychain"
-          } >> "$GITHUB_ENV"
+        run: bash tools/ci_signing.sh setup
       - name: Package
         shell: bash
         run: |
