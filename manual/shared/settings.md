@@ -19,7 +19,7 @@ On Windows and macOS, Settings > System has one switch for each of the common te
 
 - **macOS:** no administrator rights are needed. macOS asks you to confirm a change. The page shows which app
   opens each type now. Extensions of one type, such as `.yml` and `.yaml`, change together. Switching a type off
-  gives it back to the app that had it, or to TextEdit. This needs macOS 12 or newer and the txtkit app.
+  gives it back to the app that had it, or to TextEdit. This needs macOS 12 or newer and the txtkit app; otherwise the switches are greyed and the page says why.
 - **Windows:** if you chose another app for a type in Windows, the type is marked, because a program cannot
   override that choice. **Open Default Apps** opens the Windows settings where you can change it. When txtkit is
   installed for all users, a change asks for administrator rights.

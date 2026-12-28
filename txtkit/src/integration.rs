@@ -486,6 +486,10 @@ mod platform_impl {
         chosen_elsewhere(&user, ext).then(|| "another app chosen in Windows".to_owned())
     }
 
+    pub fn unavailable() -> Option<String> {
+        None
+    }
+
     /// The Windows settings page of this program's default file types.
     pub fn open_default_apps() -> io::Result<()> {
         #[link(name = "shell32")]
@@ -535,7 +539,7 @@ mod platform_impl {
 }
 
 #[cfg(windows)]
-pub use platform_impl::{all_users, apply, change, is_on, note, open_default_apps, register};
+pub use platform_impl::{all_users, apply, change, is_on, note, open_default_apps, register, unavailable};
 
 #[cfg(unix)]
 fn home_and_exe() -> io::Result<(std::path::PathBuf, std::path::PathBuf)> {
@@ -560,6 +564,15 @@ pub fn note(item: &Item) -> Option<String> {
         return Some(macos::opened_by(ext).map_or_else(|| "no app yet".to_owned(), |name| format!("opens with {name}")));
     }
     let _ = item;
+    None
+}
+
+/// Why the file type switches cannot work in this copy of the program; `None` when they can.
+#[cfg(unix)]
+pub fn unavailable() -> Option<String> {
+    #[cfg(all(target_os = "macos", feature = "gui"))]
+    return macos::unavailable();
+    #[allow(unreachable_code)]
     None
 }
 
@@ -780,6 +793,12 @@ mod tests {
         assert!(!chosen_elsewhere(&reg, ".txt"));
         reg.set(&key, "ProgId", "txtfile").unwrap();
         assert!(chosen_elsewhere(&reg, ".txt"));
+    }
+
+    #[cfg(all(target_os = "macos", feature = "gui"))]
+    #[test]
+    fn app14_a_bare_program_says_why_it_cannot_be_a_default() {
+        assert!(unavailable().is_some_and(|why| why.contains("txtkit.app")));
     }
 
     #[cfg(unix)]

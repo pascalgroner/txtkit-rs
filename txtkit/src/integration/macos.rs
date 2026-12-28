@@ -94,6 +94,10 @@ fn own() -> io::Result<App> {
     app_at(&url).ok_or_else(|| io::Error::other("only the txtkit app (txtkit.app) can be a default application"))
 }
 
+pub fn unavailable() -> Option<String> {
+    own().map(drop).and_then(|()| workspace().map(drop)).err().map(|e| e.to_string())
+}
+
 pub fn is_on(ext: &str) -> bool {
     own().is_ok_and(|own| is_default(&System, &own, ext))
 }

@@ -2900,6 +2900,7 @@ impl App {
         let Some(mut ui_state) = self.settings_ui.take() else { return };
         let mut open = true;
         let mut open_file: Option<PathBuf> = None;
+        let mut failed = None;
         let mut reload = false;
         let mut reset = false;
         egui::Window::new("Settings").open(&mut open).collapsible(false).default_size([640.0, 420.0]).pivot(egui::Align2::CENTER_CENTER).fixed_pos(content_center(ctx)).constrain_to(content_area(ctx)).show(ctx, |ui| {
@@ -3066,7 +3067,7 @@ impl App {
                     }
                     if (ui_state.section == 3 || filtering) && system::WORDS.iter().any(|n| show(n)) {
                         ui.heading("System");
-                        ui_state.system.show(ui);
+                        failed = ui_state.system.show(ui);
                         ui.add_space(8.0);
                     }
                     if (ui_state.section == 2 || filtering) && ["settings file", "themes", "reset"].iter().any(|n| show(n)) {
@@ -3085,6 +3086,9 @@ impl App {
                 }));
             });
         });
+        if let Some(e) = failed {
+            self.fail(e);
+        }
         if reset {
             let d = Settings::default();
             self.zoom = d.zoom;

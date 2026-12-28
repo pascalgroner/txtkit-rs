@@ -13,7 +13,8 @@ pub const WORDS: &[&str] = &["system integration", "path", "right-click context 
 pub struct SystemPage {
     states: Vec<State>,
     running: Option<Receiver<std::io::Result<()>>>,
-    error: Option<String>,
+    /// Why the file type switches are greyed.
+    unavailable: Option<String>,
 }
 
 struct State {
@@ -47,6 +48,7 @@ fn label(item: &Item) -> String {
 
 impl SystemPage {
     fn refresh(&mut self) {
+        self.unavailable = integration::unavailable();
         self.states = items().into_iter().map(|item| State { on: integration::is_on(&item), note: integration::note(&item), item }).collect();
     }
 
@@ -59,16 +61,17 @@ impl SystemPage {
             ctx.request_repaint();
         });
         self.running = Some(rx);
-        self.error = None;
     }
 
-    pub fn show(&mut self, ui: &mut egui::Ui) {
+    /// Returns why a change failed; the caller shows it in the info bar, where it cannot scroll out of sight.
+    pub fn show(&mut self, ui: &mut egui::Ui) -> Option<String> {
+        let mut failed = None;
         if let Some(rx) = &self.running {
             match rx.try_recv() {
                 Err(TryRecvError::Empty) => {}
                 result => {
-                    self.error = result.ok().and_then(Result::err).map(|e| e.to_string());
-                    if let Some(e) = &self.error {
+                    failed = result.ok().and_then(Result::err).map(|e| e.to_string());
+                    if let Some(e) = &failed {
                         crate::applog::warn(&format!("system integration: {e}"));
                     }
                     self.running = None;
@@ -97,6 +100,10 @@ impl SystemPage {
             if self.states.iter().any(|s| is_type(&s)) {
                 ui.add_space(4.0);
                 ui.label("Open these files with txtkit (double-click):");
+                if let Some(why) = &self.unavailable {
+                    ui.label(egui::RichText::new(why).color(ui.visuals().warn_fg_color));
+                    ui.disable();
+                }
                 egui::Grid::new("file types").num_columns(2).show(ui, |ui| {
                     for state in self.states.iter().filter(is_type) {
                         switch(ui, state);
@@ -107,7 +114,7 @@ impl SystemPage {
             }
         });
         if cfg!(windows) && ui.button("Open Default Apps").on_hover_text("Windows settings for the file types that open in txtkit").clicked() {
-            self.error = integration::open_default_apps().err().map(|e| e.to_string());
+            failed = integration::open_default_apps().err().map(|e| e.to_string());
         }
         let note = if cfg!(windows) {
             "On Windows 11 the right-click entry is under \"Show more options\". An app you chose in Windows stays: change it under Default Apps."
@@ -124,11 +131,9 @@ impl SystemPage {
                 ui.label(egui::RichText::new(integration::KNOWN_TYPES.replace(',', " ")).weak().small());
             });
         }
-        if let Some(e) = &self.error {
-            ui.label(egui::RichText::new(e).small().color(ui.visuals().error_fg_color));
-        }
         if let Some((item, on)) = wanted {
             self.start(ui.ctx(), item, on);
         }
+        failed
     }
 }
