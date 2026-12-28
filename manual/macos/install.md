@@ -12,4 +12,6 @@ The app runs on Intel and Apple silicon Macs.
 
 Right-click a text or source file, choose **Open With**, then **txtkit**. Dropping a file on the Dock icon and
 `open -a txtkit <file>` work too. The file opens in a new tab of the running window.
+
+To open a type in txtkit with a double-click, switch it on under Settings > System.
  Settings > System adds a `txtkit` command for the terminal.

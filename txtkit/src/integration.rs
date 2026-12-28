@@ -1,13 +1,15 @@
 //! System integration the user can switch on and off at any time: PATH, right-click entry, "Open with" list and
-//! file types on Windows; terminal command and application entry on macOS and Linux. Windows writes the same
+//! file types on Windows; default application for file types and terminal command on macOS; terminal command and
+//! application entry on Linux. Windows writes the same
 //! registry entries as the installer (`packaging/windows/installer.iss`), so an update finds and keeps them.
 //! The logic works on a small registry trait, so it is tested on every system.
 
+use std::collections::BTreeMap;
 use std::io;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 /// File types that can open directly in the program (the installer's `DirectTypes`).
-pub const DIRECT_TYPES: &[&str] = &[".md", ".markdown", ".log", ".txt", ".csv", ".sql", ".ini", ".cfg", ".conf", ".json", ".xml", ".yml", ".yaml", ".toml"];
+pub const DIRECT_TYPES: &[&str] = &[".md", ".markdown", ".log", ".txt", ".text", ".csv", ".sql", ".ini", ".cfg", ".conf", ".json", ".xml", ".yml", ".yaml", ".toml"];
 /// Every type listed under "Open with" (the installer's `KnownTypes`).
 pub const KNOWN_TYPES: &str = ".txt,.text,.log,.logs,.errlog,.trace,.md,.markdown,.mdown,.rs,.c,.h,.cpp,.cc,.cxx,.hpp,.hh,.hxx,.cs,.java,.js,.mjs,.cjs,.jsx,.ts,.tsx,.py,.pyw,.go,.php,.rb,.sh,.bash,.zsh,.bat,.cmd,.ps1,.psm1,.sql,.ddl,.dml,.tsql,.pgsql,.psql,.pks,.pkb,.pls,.plsql,.mysql,.mariadb,.html,.htm,.xhtml,.xml,.xsd,.xsl,.svg,.csproj,.config,.resx,.css,.json,.jsonc,.jsonl,.ndjson,.yml,.yaml,.toml,.ini,.cfg,.conf,.csv,.tsv,.tab,.psv,.diff,.patch,.mk,.mak,.lua,.pl,.pm,.tex";
 /// Listed under Settings > Default apps after `--register-file-types`.
@@ -29,7 +31,7 @@ pub enum Item {
     ContextMenu,
     /// Windows: listed under "Open with" for every known type.
     OpenWith,
-    /// Windows: files of this type open in the program.
+    /// Windows, macOS: files of this type open in the program.
     FileType(&'static str),
     /// macOS, Linux: a `txtkit` command in `~/.local/bin`.
     Terminal,
@@ -233,6 +235,62 @@ impl<R: Registry> Windows<'_, R> {
     }
 }
 
+/// Where Windows keeps the application the user chose for a type. It is protected: programs can read it only.
+fn user_choice_key(ext: &str) -> String {
+    format!("Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\FileExts\\{ext}\\UserChoice")
+}
+
+/// Has the user chosen another application in Windows? That choice wins over the registered file type.
+/// `user` is the current user's registry.
+pub fn chosen_elsewhere(user: &impl Registry, ext: &str) -> bool {
+    user.get(&user_choice_key(ext), "ProgId").is_some_and(|id| id != PROG_ID)
+}
+
+/// macOS: an application, as the system names it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct App {
+    pub id: String,
+    pub path: PathBuf,
+}
+
+/// macOS: which application opens a content type by default.
+pub trait Handlers {
+    /// The content type of an extension (`.txt`); several extensions may share one.
+    fn content_type(&self, ext: &str) -> io::Result<String>;
+    fn default_app(&self, content_type: &str) -> Option<App>;
+    /// The system may ask the user to confirm; a refusal is an error.
+    fn set_default(&mut self, content_type: &str, app: &Path) -> io::Result<()>;
+    fn installed(&self, app: &Path) -> bool {
+        app.exists()
+    }
+}
+
+/// Takes a type back when the application that had it before is not known or gone.
+pub const TEXT_EDIT: &str = "/System/Applications/TextEdit.app";
+
+pub fn is_default(system: &impl Handlers, own: &App, ext: &str) -> bool {
+    system.content_type(ext).ok().and_then(|t| system.default_app(&t)).is_some_and(|a| a.id == own.id)
+}
+
+/// Makes `own` the default for the type of `ext`, or gives it back. `previous` keeps, per content type, the
+/// application that had it before.
+pub fn set_default_type(system: &mut impl Handlers, previous: &mut BTreeMap<String, PathBuf>, own: &App, ext: &str, on: bool) -> io::Result<()> {
+    let content_type = system.content_type(ext)?;
+    let current = system.default_app(&content_type);
+    let ours = current.as_ref().is_some_and(|a| a.id == own.id);
+    if on {
+        system.set_default(&content_type, &own.path)?;
+        if let Some(app) = current.filter(|_| !ours) {
+            previous.insert(content_type, app.path);
+        }
+    } else if ours {
+        let back = previous.get(&content_type).filter(|p| system.installed(p)).cloned().unwrap_or_else(|| TEXT_EDIT.into());
+        system.set_default(&content_type, &back)?;
+        previous.remove(&content_type);
+    }
+    Ok(())
+}
+
 fn type_verb(ext: &str) -> String {
     format!("{CLASSES}\\SystemFileAssociations\\{ext}\\shell\\txtkit")
 }
@@ -312,6 +370,9 @@ pub mod unix {
         Ok(())
     }
 }
+
+#[cfg(all(target_os = "macos", feature = "gui"))]
+mod macos;
 
 #[cfg(windows)]
 mod windows_registry {
@@ -418,6 +479,26 @@ mod platform_impl {
         with_windows(|w| w.is_on(item)).unwrap_or(false)
     }
 
+    /// Why a type that is switched on does not open in the program.
+    pub fn note(item: &Item) -> Option<String> {
+        let Item::FileType(ext) = item else { return None };
+        let user = windows_registry::Root(RegKey::predef(HKEY_CURRENT_USER));
+        chosen_elsewhere(&user, ext).then(|| "another app chosen in Windows".to_owned())
+    }
+
+    /// The Windows settings page of this program's default file types.
+    pub fn open_default_apps() -> io::Result<()> {
+        #[link(name = "shell32")]
+        extern "system" {
+            fn ShellExecuteW(window: isize, verb: *const u16, file: *const u16, args: *const u16, dir: *const u16, show: i32) -> isize;
+        }
+        let scope = if all_users() { "Machine" } else { "User" };
+        let uri: Vec<u16> = format!("ms-settings:defaultapps?registeredApp{scope}={NAME}\0").encode_utf16().collect();
+        // SAFETY: `uri` is NUL-terminated and outlives the call; the other pointers may be null.
+        let code = unsafe { ShellExecuteW(0, std::ptr::null(), uri.as_ptr(), std::ptr::null(), std::ptr::null(), 1) };
+        if code > 32 { Ok(()) } else { Err(io::Error::other("the Windows settings could not be opened")) }
+    }
+
     pub fn apply(item: &Item, on: bool) -> io::Result<()> {
         with_windows(|w| w.set(item, on))??;
         announce();
@@ -454,7 +535,7 @@ mod platform_impl {
 }
 
 #[cfg(windows)]
-pub use platform_impl::{all_users, apply, change, is_on, register};
+pub use platform_impl::{all_users, apply, change, is_on, note, open_default_apps, register};
 
 #[cfg(unix)]
 fn home_and_exe() -> io::Result<(std::path::PathBuf, std::path::PathBuf)> {
@@ -464,11 +545,35 @@ fn home_and_exe() -> io::Result<(std::path::PathBuf, std::path::PathBuf)> {
 
 #[cfg(unix)]
 pub fn is_on(item: &Item) -> bool {
+    #[cfg(all(target_os = "macos", feature = "gui"))]
+    if let Item::FileType(ext) = item {
+        return macos::is_on(ext);
+    }
     home_and_exe().is_ok_and(|(h, e)| unix::is_on(item, &h, &e))
+}
+
+/// The application that opens this type now, where the system tells.
+#[cfg(unix)]
+pub fn note(item: &Item) -> Option<String> {
+    #[cfg(all(target_os = "macos", feature = "gui"))]
+    if let Item::FileType(ext) = item {
+        return Some(macos::opened_by(ext).map_or_else(|| "no app yet".to_owned(), |name| format!("opens with {name}")));
+    }
+    let _ = item;
+    None
+}
+
+#[cfg(unix)]
+pub fn open_default_apps() -> io::Result<()> {
+    Err(io::Error::other("a Windows setting"))
 }
 
 #[cfg(unix)]
 pub fn change(item: &Item, on: bool) -> io::Result<()> {
+    #[cfg(all(target_os = "macos", feature = "gui"))]
+    if let Item::FileType(ext) = item {
+        return macos::set(ext, on);
+    }
     let (home, exe) = home_and_exe()?;
     unix::set(item, on, &home, &exe)
 }
@@ -605,6 +710,76 @@ mod tests {
         let script = include_str!("../../packaging/windows/installer.iss");
         assert!(script.contains(&format!("#define KnownTypes \"{KNOWN_TYPES}\"")));
         assert!(script.contains(&format!("#define DirectTypes \"{}\"", DIRECT_TYPES.join(","))));
+    }
+
+    /// `.yml` and `.yaml` are one content type, as on macOS.
+    #[derive(Default)]
+    struct FakeMac(BTreeMap<String, App>);
+
+    fn app(name: &str) -> App {
+        App { id: format!("id.{name}"), path: format!("/Applications/{name}.app").into() }
+    }
+
+    impl Handlers for FakeMac {
+        fn content_type(&self, ext: &str) -> io::Result<String> {
+            Ok(if ext == ".yaml" { ".yml".into() } else { ext.to_owned() })
+        }
+        fn default_app(&self, content_type: &str) -> Option<App> {
+            self.0.get(content_type).cloned()
+        }
+        fn set_default(&mut self, content_type: &str, path: &Path) -> io::Result<()> {
+            let name = path.file_stem().and_then(|n| n.to_str()).unwrap_or_default();
+            self.0.insert(content_type.to_owned(), App { id: format!("id.{name}"), path: path.to_owned() });
+            Ok(())
+        }
+        fn installed(&self, app: &Path) -> bool {
+            !app.ends_with("Gone.app")
+        }
+    }
+
+    #[test]
+    fn app14_the_mac_default_app_is_taken_and_given_back() {
+        let own = app("txtkit");
+        let mut mac = FakeMac::default();
+        mac.set_default(".txt", &app("Other").path).unwrap();
+        let mut previous = BTreeMap::new();
+        assert!(!is_default(&mac, &own, ".txt"));
+        set_default_type(&mut mac, &mut previous, &own, ".txt", true).unwrap();
+        set_default_type(&mut mac, &mut previous, &own, ".txt", true).unwrap();
+        assert!(is_default(&mac, &own, ".txt"));
+        set_default_type(&mut mac, &mut previous, &own, ".txt", false).unwrap();
+        assert_eq!(mac.default_app(".txt"), Some(app("Other")));
+        assert!(previous.is_empty());
+    }
+
+    #[test]
+    fn app14_without_a_known_previous_app_textedit_takes_over() {
+        let own = app("txtkit");
+        let mut mac = FakeMac::default();
+        let mut previous = BTreeMap::new();
+        set_default_type(&mut mac, &mut previous, &own, ".yml", true).unwrap();
+        assert!(is_default(&mac, &own, ".yaml"), "one content type");
+        set_default_type(&mut mac, &mut previous, &own, ".yaml", false).unwrap();
+        assert_eq!(mac.default_app(".yml").map(|a| a.path), Some(TEXT_EDIT.into()));
+        previous.insert(".yml".into(), app("Gone").path);
+        set_default_type(&mut mac, &mut previous, &own, ".yml", true).unwrap();
+        previous.insert(".yml".into(), app("Gone").path);
+        set_default_type(&mut mac, &mut previous, &own, ".yml", false).unwrap();
+        assert_eq!(mac.default_app(".yml").map(|a| a.path), Some(TEXT_EDIT.into()), "a removed app cannot take it back");
+        // Switching off what another app has leaves it alone.
+        set_default_type(&mut mac, &mut previous, &own, ".yml", false).unwrap();
+        assert_eq!(mac.default_app(".yml").map(|a| a.path), Some(TEXT_EDIT.into()));
+    }
+
+    #[test]
+    fn app14_a_choice_made_in_windows_is_noticed() {
+        let mut reg = Fake::default();
+        assert!(!chosen_elsewhere(&reg, ".txt"));
+        let key = user_choice_key(".txt");
+        reg.set(&key, "ProgId", PROG_ID).unwrap();
+        assert!(!chosen_elsewhere(&reg, ".txt"));
+        reg.set(&key, "ProgId", "txtfile").unwrap();
+        assert!(chosen_elsewhere(&reg, ".txt"));
     }
 
     #[cfg(unix)]

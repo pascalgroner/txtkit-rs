@@ -1,26 +1,34 @@
-//! Settings > System: switch the operating system integration on and off (see `crate::integration`).
+//! Settings > System: switch the operating system integration on and off and choose the file types that open in
+//! the program (see `crate::integration`).
 
 use crate::integration::{self, Item};
 use eframe::egui;
 use std::sync::mpsc::{channel, Receiver, TryRecvError};
 
 /// Search words that show the page.
-pub const WORDS: &[&str] = &["system integration", "path", "right-click context menu", "open with", "file types association", "terminal command", "application menu"];
+pub const WORDS: &[&str] = &["system integration", "path", "right-click context menu", "open with", "file types association", "terminal command", "application menu", "default application", "extensions", "known file types"];
 
 /// The page's cached state: read once when shown and again after each change.
 #[derive(Default)]
 pub struct SystemPage {
-    states: Vec<(Item, bool)>,
+    states: Vec<State>,
     running: Option<Receiver<std::io::Result<()>>>,
     error: Option<String>,
 }
 
+struct State {
+    item: Item,
+    on: bool,
+    /// What the system says about a file type (see `integration::note`).
+    note: Option<String>,
+}
+
 fn items() -> Vec<Item> {
+    let types = integration::DIRECT_TYPES.iter().map(|e| Item::FileType(e));
     if cfg!(windows) {
-        let fixed = [Item::Path, Item::ContextMenu, Item::OpenWith];
-        fixed.into_iter().chain(integration::DIRECT_TYPES.iter().map(|e| Item::FileType(e))).collect()
+        [Item::Path, Item::ContextMenu, Item::OpenWith].into_iter().chain(types).collect()
     } else if cfg!(target_os = "macos") {
-        vec![Item::Terminal]
+        [Item::Terminal].into_iter().chain(types).collect()
     } else {
         vec![Item::Terminal, Item::Desktop]
     }
@@ -39,7 +47,7 @@ fn label(item: &Item) -> String {
 
 impl SystemPage {
     fn refresh(&mut self) {
-        self.states = items().into_iter().map(|i| (i.clone(), integration::is_on(&i))).collect();
+        self.states = items().into_iter().map(|item| State { on: integration::is_on(&item), note: integration::note(&item), item }).collect();
     }
 
     /// The change runs in the background: Windows may ask for administrator rights first.
@@ -75,35 +83,47 @@ impl SystemPage {
             ui.label(egui::RichText::new("Installed for all users: a change asks for administrator rights and applies to everyone.").weak().small());
         }
         let mut wanted = None;
+        let is_type = |s: &&State| matches!(s.item, Item::FileType(_));
         ui.add_enabled_ui(self.running.is_none(), |ui| {
-            for (item, on) in self.states.iter().filter(|(i, _)| !matches!(i, Item::FileType(_))) {
-                let mut v = *on;
-                if ui.checkbox(&mut v, label(item)).changed() {
-                    wanted = Some((item.clone(), v));
+            let mut switch = |ui: &mut egui::Ui, state: &State| {
+                let mut v = state.on;
+                if ui.checkbox(&mut v, label(&state.item)).changed() {
+                    wanted = Some((state.item.clone(), v));
                 }
+            };
+            for state in self.states.iter().filter(|s| !is_type(s)) {
+                switch(ui, state);
             }
-            if cfg!(windows) {
+            if self.states.iter().any(|s| is_type(&s)) {
                 ui.add_space(4.0);
                 ui.label("Open these files with txtkit (double-click):");
-                ui.horizontal_wrapped(|ui| {
-                    for (item, on) in self.states.iter().filter(|(i, _)| matches!(i, Item::FileType(_))) {
-                        let mut v = *on;
-                        if ui.checkbox(&mut v, label(item)).changed() {
-                            wanted = Some((item.clone(), v));
-                        }
+                egui::Grid::new("file types").num_columns(2).show(ui, |ui| {
+                    for state in self.states.iter().filter(is_type) {
+                        switch(ui, state);
+                        ui.label(egui::RichText::new(state.note.as_deref().unwrap_or_default()).weak().small());
+                        ui.end_row();
                     }
                 });
             }
         });
+        if cfg!(windows) && ui.button("Open Default Apps").on_hover_text("Windows settings for the file types that open in txtkit").clicked() {
+            self.error = integration::open_default_apps().err().map(|e| e.to_string());
+        }
         let note = if cfg!(windows) {
-            "On Windows 11 the right-click entry is under \"Show more options\". A default app you chose in Windows stays."
+            "On Windows 11 the right-click entry is under \"Show more options\". An app you chose in Windows stays: change it under Default Apps."
         } else if cfg!(target_os = "macos") {
-            "Finder already lists txtkit under \"Open With\". To make it the default: Get Info on a file, \"Open with\", \"Change All\"."
+            "No administrator rights are needed; macOS asks you to confirm a change. Extensions of one type (.yml, .yaml) change together."
         } else {
             "Choose txtkit as the default application in your file manager."
         };
         ui.add_space(4.0);
         ui.label(egui::RichText::new(note).weak().small());
+        if cfg!(any(windows, target_os = "macos")) {
+            ui.collapsing("Known file types", |ui| {
+                ui.label(if cfg!(windows) { "Listed under \"Open with\" (switch above):" } else { "Finder lists txtkit under \"Open With\" for these:" });
+                ui.label(egui::RichText::new(integration::KNOWN_TYPES.replace(',', " ")).weak().small());
+            });
+        }
         if let Some(e) = &self.error {
             ui.label(egui::RichText::new(e).small().color(ui.visuals().error_fg_color));
         }

@@ -80,6 +80,7 @@
     "txtkit/src/core/zip.rs",
     "txtkit/src/ui/mod.rs",
     "txtkit/src/ui/macos_open.rs",
+    "txtkit/src/integration/macos.rs",
     "txtkit/src/core/openinbox.rs",
     "txtkit/src/ui/macos_quit.rs",
     "txtkit/src/ui/viewer.rs",

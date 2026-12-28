@@ -11,7 +11,7 @@
 #define ExeName "txtkit.exe"
 #define ProgId "txtkit.File"
 ; File types offered on the "File types" page, and the ones ticked there by default.
-#define DirectTypes ".md,.markdown,.log,.txt,.csv,.sql,.ini,.cfg,.conf,.json,.xml,.yml,.yaml,.toml"
+#define DirectTypes ".md,.markdown,.log,.txt,.text,.csv,.sql,.ini,.cfg,.conf,.json,.xml,.yml,.yaml,.toml"
 #define DirectDefault ".md,.log,.txt"
 ; Every type the editor knows: these list it under "Open with".
 #define KnownTypes ".txt,.text,.log,.logs,.errlog,.trace,.md,.markdown,.mdown,.rs,.c,.h,.cpp,.cc,.cxx,.hpp,.hh,.hxx,.cs,.java,.js,.mjs,.cjs,.jsx,.ts,.tsx,.py,.pyw,.go,.php,.rb,.sh,.bash,.zsh,.bat,.cmd,.ps1,.psm1,.sql,.ddl,.dml,.tsql,.pgsql,.psql,.pks,.pkb,.pls,.plsql,.mysql,.mariadb,.html,.htm,.xhtml,.xml,.xsd,.xsl,.svg,.csproj,.config,.resx,.css,.json,.jsonc,.jsonl,.ndjson,.yml,.yaml,.toml,.ini,.cfg,.conf,.csv,.tsv,.tab,.psv,.diff,.patch,.mk,.mak,.lua,.pl,.pm,.tex"

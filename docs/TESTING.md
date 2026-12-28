@@ -125,6 +125,7 @@ window manager, real hardware).
 | APP-8 | | G: icons |
 | APP-9 | `tests/installer.rs` (file types, defaults) | G: install, update and uninstall with the options; right-click and double-click; PATH; newer-version prompt |
 | APP-12 | `integration` `app12_*` and tests beside it (fake registry, home folder); app `app5_*` | G on Windows: each switch per user and all users (administrator prompt), update keeps the switches, silent update; G on Linux: command and Open With |
+| APP-14 | `integration` `app14_*` (fake system and registry), `the_mac_bundle_offers_the_same_types` | G on macOS: switch a type on and off, confirm the system question; G on Windows: a type chosen elsewhere is marked, Open Default Apps |
 | APP-13 | `core::help` (topics, archive, links, search); `core::zip`; app `help1_*`, `help2_*`; `tools/build_help.py --check` | G: F1 in each file type, grid, settings and dialogs; pictures; macOS app bundle finds the help |
 | UPD | `core::update`; app `app7_upd_*` | G: real download |
 | CLI | `cli` unit tests; `tests/cli.rs` | Windows file-type registration |

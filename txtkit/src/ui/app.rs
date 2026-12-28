@@ -2918,7 +2918,8 @@ impl App {
                     }
                 });
                 ui.separator();
-                ui.vertical(|ui| {
+                // A long section (the file types) scrolls instead of growing past the window.
+                egui::ScrollArea::vertical().max_height((content_area(ctx).height() - 120.0).max(120.0)).show(ui, |ui| ui.vertical(|ui| {
                     ui.set_min_width(440.0);
                     let f = ui_state.filter.to_lowercase();
                     let show = |name: &str| f.is_empty() || name.to_lowercase().contains(&f);
@@ -3081,7 +3082,7 @@ impl App {
                         }
                         ui.label(egui::RichText::new(self.paths.config_file().display().to_string()).weak().small());
                     }
-                });
+                }));
             });
         });
         if reset {
