@@ -73,6 +73,12 @@ python3 tools/package.py macos universal <universal binary> dist
 python3 tools/make_dmg.py dist/txtkit-<version>-macos-universal.zip dist
 ```
 
+## Which platforms are built
+
+For now only **Windows x64** and **macOS universal** are built, by CI and by the release workflow. The other rows
+are commented out in `.github/workflows/release.yml`; to build everything again, restore them, the Ubuntu runner in
+`ci.yml`, the checksum list of the release job and `REQUIRED` in `tools/check_release.py`.
+
 ## Download layout on GitHub
 
 Every version is one **GitHub release** (tag `v<version>`), so downloads are grouped by version and old versions stay available:
@@ -105,5 +111,5 @@ The installer and File > About use one update address, `DEFAULT_UPDATE_URL` in `
 
 - Signing: Windows executables are signed with Azure signing when the repository has the variables `AZURE_SIGNING_ACCOUNT`, `AZURE_SIGNING_ENDPOINT`, `AZURE_SIGNING_PROFILE` and the secrets `AZURE_TENANT_ID`, `AZURE_CLIENT_ID`, `AZURE_CLIENT_SECRET` (a service principal with the signing role). The program is signed before it is packed, the installers after they are built. Without the variables the steps are skipped and the files stay unsigned (SmartScreen may warn). These steps have not run yet: check the input names of the action against its documentation at the first signed run.
 - The dry run of a pull request: its macOS packages are ad-hoc signed, not notarised.
-  Windows x86/ARM64, Linux x86/ARM64 builds are untested by the maintainer, may need rework, and are marked optional in the workflow.
+  Windows x86/ARM64 and Linux builds are paused (above); they are untested by the maintainer and may need rework.
 - The update check shows the newest version; nothing is downloaded or installed automatically.

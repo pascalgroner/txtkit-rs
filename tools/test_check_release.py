@@ -30,7 +30,7 @@ class Parts(unittest.TestCase):
             problems = cr.check(d, "9.9.9")
         self.assertIn(f"{name}: checksum does not match SHA256SUMS", problems)
         self.assertIn(f"{name}: VERSION.txt does not name 9.9.9", problems)
-        self.assertIn("missing package: txtkit-9.9.9-linux-x64.tar.gz", problems)
+        self.assertIn("missing package: txtkit-9.9.9-macos-universal.dmg", problems)
 
 
 if __name__ == "__main__":

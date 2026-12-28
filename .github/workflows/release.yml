@@ -1,7 +1,7 @@
 name: Release
 
 # Push a tag v<major>.<minor>.<build> (for example v0.9.41) that matches txtkit/Cargo.toml.
-# Builds every platform, creates the GitHub release with one archive per platform and SHA256SUMS,
+# Builds Windows x64 and macOS universal (the others are paused), creates the GitHub release with one archive per platform and SHA256SUMS,
 # then updates version.json on the default branch (read by File > About > Check new Version).
 # Only the release job may write to the repository. Actions are pinned to a commit (the comment
 # names the version), and release builds use no build cache.
@@ -61,12 +61,14 @@ jobs:
       matrix:
         include:
           - { os_name: windows, arch: x64,       runner: windows-latest,  target: x86_64-pc-windows-msvc }
-          - { os_name: windows, arch: x86,       runner: windows-latest,  target: i686-pc-windows-msvc }
-          - { os_name: windows, arch: arm64,     runner: windows-latest,  target: aarch64-pc-windows-msvc }
           - { os_name: macos,   arch: universal, runner: macos-latest,    target: universal-apple-darwin }
-          - { os_name: linux,   arch: x64,       runner: ubuntu-22.04,    target: x86_64-unknown-linux-gnu }
-          - { os_name: linux,   arch: x86,       runner: ubuntu-22.04,    target: i686-unknown-linux-gnu, optional: true }
-          - { os_name: linux,   arch: arm64,     runner: ubuntu-22.04-arm, target: aarch64-unknown-linux-gnu, optional: true }
+          # Paused until the owner asks for all builds again (then also the CI matrix, the checksum list below
+          # and REQUIRED in tools/check_release.py):
+          # - { os_name: windows, arch: x86,       runner: windows-latest,  target: i686-pc-windows-msvc }
+          # - { os_name: windows, arch: arm64,     runner: windows-latest,  target: aarch64-pc-windows-msvc }
+          # - { os_name: linux,   arch: x64,       runner: ubuntu-22.04,    target: x86_64-unknown-linux-gnu }
+          # - { os_name: linux,   arch: x86,       runner: ubuntu-22.04,    target: i686-unknown-linux-gnu, optional: true }
+          # - { os_name: linux,   arch: arm64,     runner: ubuntu-22.04-arm, target: aarch64-unknown-linux-gnu, optional: true }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -223,7 +225,7 @@ jobs:
       - name: Checksums (the core platforms must be present)
         working-directory: dist
         run: |
-          for p in windows-x64 windows-x86 macos-universal linux-x64; do
+          for p in windows-x64 macos-universal; do
             ls *-"$p".* >/dev/null 2>&1 || { echo "missing archive for $p"; exit 1; }
           done
           sha256sum * > SHA256SUMS

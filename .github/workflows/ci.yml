@@ -18,7 +18,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, ubuntu-latest, macos-latest]
+        # ubuntu-latest is paused until the owner asks for all builds again
+        os: [windows-latest, macos-latest]
     defaults:
       run:
         working-directory: txtkit
@@ -36,7 +37,7 @@ jobs:
         with:
           workspaces: txtkit
       - name: Help pages
-        if: runner.os == 'Linux'
+        if: runner.os == 'macOS'
         run: |
           python3 ../tools/build_help.py --check
           python3 ../tools/doc_check.py status

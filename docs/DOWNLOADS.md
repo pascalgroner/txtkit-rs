@@ -4,6 +4,8 @@ All versions are on the [releases page](https://github.com/pascalgroner/txtkit-r
 archive per platform and a `SHA256SUMS` file. The newest one is at
 [releases/latest](https://github.com/pascalgroner/txtkit-rs/releases/latest).
 
+New releases currently hold the **Windows x64** and **macOS** files only; the other files below are in older releases.
+
 | System | Archive | Notes |
 | --- | --- | --- |
 | Windows 10/11, 64-bit Intel/AMD | `txtkit-<version>-windows-x64-setup.exe` or `...-windows-x64.zip` | installer or portable; the right choice for most PCs |

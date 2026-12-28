@@ -22,10 +22,10 @@ import zipfile
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 GLIBC_MAX = (2, 35)
-REQUIRED = ["windows-x64.zip", "windows-x64-setup.exe", "windows-x86.zip", "windows-x86-setup.exe",
-            "windows-arm64.zip", "windows-arm64-setup.exe", "macos-universal.zip", "macos-universal.dmg",
-            "linux-x64.tar.gz"]
-OPTIONAL = ["linux-x86.tar.gz", "linux-arm64.tar.gz"]
+REQUIRED = ["windows-x64.zip", "windows-x64-setup.exe", "macos-universal.zip", "macos-universal.dmg"]
+# Paused builds (release.yml): checked when they are there.
+OPTIONAL = ["windows-x86.zip", "windows-x86-setup.exe", "windows-arm64.zip", "windows-arm64-setup.exe",
+            "linux-x64.tar.gz", "linux-x86.tar.gz", "linux-arm64.tar.gz"]
 
 
 def glibc_needed(program):
