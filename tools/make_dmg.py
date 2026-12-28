@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """Build the macOS disk image: txtkit-<version>-macos-<arch>.dmg in <outdir> (run it on a Mac).
 
-    python tools/make_dmg.py <binary> <outdir> [--arch universal] [--version X]
+    python tools/make_dmg.py <app zip> <outdir> [--arch universal] [--version X]
 
-The binary is wrapped in "txtkit.app" (ad-hoc signed, not notarised), placed in a disk image with
-a branded install page: a light background (Finder draws the labels black), the app icon, an arrow and the Applications folder to drag it to,
-plus "Open first time.txt" for the Gatekeeper prompt. Needs hdiutil, codesign, osascript (all part of macOS)
-and rsvg-convert or magick for the background picture; without a window server (CI over ssh) the icon layout
-step is skipped and the image still works, only without the arranged window.
+<app zip> is the macOS archive that package.py wrote: the disk image holds the same signed app. The image has
+a branded install page: a light background (Finder draws the labels black), the app icon, an arrow and the
+Applications folder to drag it to. It is signed and notarised as macos_sign.py describes; without notarisation
+it also holds "Open first time.txt" for the Gatekeeper prompt. Needs hdiutil, ditto, codesign, osascript (all
+part of macOS) and rsvg-convert or magick for the background picture; without a window server (CI over ssh) the
+icon layout step is skipped and the image still works, only without the arranged window.
 """
 import pathlib
 import re
@@ -18,7 +19,7 @@ import tempfile
 
 root = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(root / "tools"))
-import build_help  # noqa: E402
+import macos_sign  # noqa: E402
 
 args = [a for a in sys.argv[1:]]
 
@@ -36,7 +37,7 @@ version = option("--version", re.search(r'(?m)^version = "([^"]+)"', (root / "tx
 arch = option("--arch", "universal")
 if len(args) != 2:
     sys.exit(__doc__)
-binary, outdir = pathlib.Path(args[0]).resolve(), pathlib.Path(args[1]).resolve()
+archive, outdir = pathlib.Path(args[0]).resolve(), pathlib.Path(args[1]).resolve()
 if sys.platform != "darwin":
     sys.exit("make_dmg.py runs on macOS only")
 outdir.mkdir(parents=True, exist_ok=True)
@@ -51,28 +52,10 @@ def run(*cmd, check=True):
     return subprocess.run([str(c) for c in cmd], check=check, capture_output=True, text=True)
 
 
-def make_app(dest):
-    """txtkit.app inside dest."""
-    contents = dest / "txtkit.app/Contents"
-    (contents / "MacOS").mkdir(parents=True)
-    (contents / "Resources").mkdir()
-    shutil.copy2(binary, contents / "MacOS/txtkit")
-    (contents / "MacOS/txtkit").chmod(0o755)
-    plist = (root / "packaging/macos/Info.plist").read_text(encoding="utf-8").replace("@VERSION@", version)
-    (contents / "Info.plist").write_text(plist, encoding="utf-8")
-    shutil.copy2(root / "txtkit/assets/icon/txtkit.icns", contents / "Resources/txtkit.icns")
-    (contents / "Resources/help").mkdir()
-    help_file = build_help.ensure()
-    shutil.copy2(help_file, contents / "Resources/help" / help_file.name)
-    for notice in ("LICENSE", "THIRD-PARTY-NOTICES.md"):
-        shutil.copy2(root / notice, contents / "Resources" / notice)
-    run("codesign", "--force", "--deep", "-s", "-", dest / "txtkit.app")
-    return dest / "txtkit.app"
-
-
 def background(path):
     """660x420 picture and a 2x copy, combined into one multi-resolution TIFF so Retina shows it sharp."""
     icon = root / "branding/png/app-icon-128.png"
+    first_start_hint = "" if macos_sign.NOTARISES else f'<text x="{WIDTH/2}" y="{HEIGHT-44}" text-anchor="middle" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12" fill="#536470">First start: right-click the app, choose Open, confirm (the app is not notarised).</text>'
     svg = f"""<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="{WIDTH}" height="{HEIGHT}" viewBox="0 0 {WIDTH} {HEIGHT}">
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FAFBFE"/><stop offset="1" stop-color="#DDE3F0"/></linearGradient>
@@ -85,7 +68,7 @@ def background(path):
   <path d="M {APP_POS[0]+82} {APP_POS[1]-4} H {APPS_POS[0]-86}" stroke="#0E8A6D" stroke-width="5" stroke-linecap="round" stroke-dasharray="1 12" fill="none"/>
   <path d="M {APPS_POS[0]-100} {APP_POS[1]-24} L {APPS_POS[0]-72} {APP_POS[1]-4} L {APPS_POS[0]-100} {APP_POS[1]+16}" stroke="#0E8A6D" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
   <text x="{WIDTH/2}" y="{HEIGHT-70}" text-anchor="middle" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="15" fill="{NAVY}">Drag txtkit into the Applications folder</text>
-  <text x="{WIDTH/2}" y="{HEIGHT-44}" text-anchor="middle" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12" fill="#536470">First start: right-click the app, choose Open, confirm (the app is not notarised).</text>
+  {first_start_hint}
 </svg>"""
     tmp = path.parent
     (tmp / "bg.svg").write_text(svg, encoding="utf-8")
@@ -102,6 +85,7 @@ def background(path):
 
 def layout(volume):
     """Arrange the window with Finder; returns False when Finder cannot be driven (no window server)."""
+    note_position = "" if macos_sign.NOTARISES else f'set position of item "Open first time.txt" of container window to {{{WIDTH - 62}, {HEIGHT - 70}}}'
     script = f'''
 tell application "Finder"
   tell disk "{volume}"
@@ -117,7 +101,7 @@ tell application "Finder"
     set background picture of opts to file ".background:bg.tiff"
     set position of item "txtkit.app" of container window to {{{APP_POS[0]}, {APP_POS[1]}}}
     set position of item "Applications" of container window to {{{APPS_POS[0]}, {APPS_POS[1]}}}
-    set position of item "Open first time.txt" of container window to {{{WIDTH - 62}, {HEIGHT - 70}}}
+    {note_position}
     repeat with hiddenName in {{".background", ".fseventsd", ".VolumeIcon.icns"}}
       try
         set position of item hiddenName of container window to {{1200, 1200}}
@@ -156,7 +140,8 @@ with tempfile.TemporaryDirectory(prefix="txtkit-dmg-") as t:
     work = pathlib.Path(t)
     stage = work / "stage"
     stage.mkdir()
-    make_app(stage)
+    run("ditto", "-x", "-k", archive, work / "archive")
+    run("ditto", work / "archive/txtkit.app", stage / "txtkit.app")
     (stage / ".background").mkdir()
     background(stage / ".background/bg.tiff")
     for leftover in (".background/bg.svg", ".background/bg.png", ".background/bg@2x.png"):
@@ -166,7 +151,8 @@ with tempfile.TemporaryDirectory(prefix="txtkit-dmg-") as t:
         if p.name != "bg.tiff":
             p.unlink()
     (stage / "Applications").symlink_to("/Applications")
-    (stage / "Open first time.txt").write_text(FIRST_START, encoding="utf-8")
+    if not macos_sign.NOTARISES:
+        (stage / "Open first time.txt").write_text(FIRST_START, encoding="utf-8")
 
     rw = work / "rw.dmg"
     run("hdiutil", "create", "-srcfolder", stage, "-volname", VOL, "-fs", "HFS+", "-format", "UDRW", "-ov", rw)
@@ -188,5 +174,6 @@ with tempfile.TemporaryDirectory(prefix="txtkit-dmg-") as t:
             run("hdiutil", "detach", mount, "-force")
     final.unlink(missing_ok=True)
     run("hdiutil", "convert", rw, "-format", "UDZO", "-imagekey", "zlib-level=9", "-o", final)
-run("codesign", "--force", "-s", "-", final, check=False)
+macos_sign.sign(final)
+macos_sign.notarise(final)
 print(final)

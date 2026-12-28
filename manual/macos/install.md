@@ -4,7 +4,8 @@
 1. Download `txtkit-<version>-macos-universal.dmg` from the
    [latest release](https://github.com/pascalgroner/txtkit-rs/releases/latest).
 2. Open it and drag txtkit onto Applications.
-3. The app is not notarised. At the first start right-click `txtkit.app`, choose Open and confirm.
+3. Start txtkit from Applications. It is notarised by Apple. Version 0.9.148 and older are not: at their first start
+   right-click `txtkit.app`, choose Open and confirm.
 
 The app runs on Intel and Apple silicon Macs.
 

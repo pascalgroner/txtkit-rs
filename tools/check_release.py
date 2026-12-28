@@ -8,8 +8,8 @@
 
 Checked everywhere: every expected package is there, checksums match SHA256SUMS (when present), each archive
 holds the program, licence, third-party notices and help, VERSION.txt names the version, and the Linux
-programs need no newer glibc than 2.35. Checked on macOS only: the signature of the app in the zip and in the
-disk image, both processor types, and `--version`. Ends with code 1 when something is wrong.
+programs need no newer glibc than 2.35. Checked on macOS only: the signature and the notarisation of the
+disk image and of the app in it and in the zip, both processor types, and `--version`. Ends with code 1 when something is wrong.
 """
 import hashlib
 import pathlib
@@ -81,9 +81,15 @@ def run(*command):
     return subprocess.run([str(c) for c in command], capture_output=True, text=True, timeout=120)
 
 
+def check_ticket(path, where, problems):
+    if run("xcrun", "stapler", "validate", path).returncode != 0:
+        problems.append(f"{where}: {path.name} is not notarised (no ticket attached)")
+
+
 def check_app(app, where, version, problems):
     if run("codesign", "--verify", "--deep", "--strict", app).returncode != 0:
         problems.append(f"{where}: the signature of the app is not valid")
+    check_ticket(app, where, problems)
     program = app / "Contents/MacOS/txtkit"
     archs = run("lipo", "-archs", program).stdout.split()
     if sorted(archs) != ["arm64", "x86_64"]:
@@ -102,6 +108,7 @@ def check_macos(packages, version, problems):
             check_app(tmp / "zip/txtkit.app", path.name, version, problems)
         if "macos-universal.dmg" in packages:
             path, mount = packages["macos-universal.dmg"], tmp / "dmg"
+            check_ticket(path, path.name, problems)
             if run("hdiutil", "attach", "-nobrowse", "-readonly", "-mountpoint", mount, path).returncode != 0:
                 problems.append(f"{path.name}: the disk image cannot be opened")
                 return

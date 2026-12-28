@@ -185,7 +185,7 @@ Record: version, OS and version, keyboard layout, display scale, tester, date, n
 
 **G. Platform**
 - [ ] Windows: title bar follows light/dark, per-monitor DPI, exe icon, no console window.
-- [ ] macOS: Cmd shortcuts, menu bar, Retina scaling, first start after "Open anyway", Cmd+Q asks about changed documents.
+- [ ] macOS: Cmd shortcuts, menu bar, Retina scaling, first start of a downloaded copy shows no security block, Cmd+Q asks about changed documents.
 - [ ] Linux: X11 and Wayland start, file dialog opens through the portal, window icon shows.
 - [ ] Portable mode: settings next to the program; nothing in the user profile.
 - [ ] Narrow window (about 560 px): hamburger menu and the stacked status bar.

@@ -3,14 +3,12 @@
 
     python tools/package.py <os> <arch> <binary> <outdir> [--version X]
 
-os: windows | macos | linux.  macOS: the binary is wrapped in txtkit.app (unsigned, ad-hoc signed by the workflow).
+os: windows | macos | linux.  macOS: the binary is wrapped in txtkit.app, which is signed and notarised as macos_sign.py describes.
 The version comes from txtkit/Cargo.toml unless given.
 """
 import io
 import pathlib
 import re
-import shutil
-import subprocess
 import sys
 import tarfile
 import tempfile
@@ -19,6 +17,7 @@ import zipfile
 root = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(root / "tools"))
 import build_help  # noqa: E402
+import macos_sign  # noqa: E402
 
 os_name, arch, binary, outdir = sys.argv[1], sys.argv[2], pathlib.Path(sys.argv[3]), pathlib.Path(sys.argv[4])
 version = re.search(r'(?m)^version = "([^"]+)"', (root / "txtkit/Cargo.toml").read_text(encoding="utf-8")).group(1)
@@ -54,7 +53,7 @@ if os_name == "macos":  # the licence texts travel with the app when it is copie
     files += [(f"txtkit.app/Contents/Resources/{d}", (root / d).read_bytes(), 0o644) for d in docs[:2]]
 files.append(("VERSION.txt", readme.encode(), 0o644))
 
-if os_name == "macos" and shutil.which("codesign"):
+if os_name == "macos" and sys.platform == "darwin":
     # Sign the finished bundle: a signature on the program alone does not cover the resources, and macOS
     # then calls a downloaded app damaged.
     with tempfile.TemporaryDirectory() as tmp:
@@ -64,7 +63,8 @@ if os_name == "macos" and shutil.which("codesign"):
             (stage / name).parent.mkdir(parents=True, exist_ok=True)
             (stage / name).write_bytes(data)
             (stage / name).chmod(mode)
-        subprocess.run(["codesign", "--force", "--deep", "-s", "-", str(stage / "txtkit.app")], check=True)
+        macos_sign.sign(stage / "txtkit.app")
+        macos_sign.notarise(stage / "txtkit.app")
         signed = [(f.relative_to(stage).as_posix(), f.read_bytes(), 0o755 if f.parent.name == "MacOS" else 0o644)
                   for f in sorted((stage / "txtkit.app").rglob("*")) if f.is_file()]
     files = signed + [f for f in files if not f[0].startswith("txtkit.app/")]

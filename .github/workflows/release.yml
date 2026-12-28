@@ -6,6 +6,9 @@ name: Release
 # Only the release job may write to the repository. Actions are pinned to a commit (the comment
 # names the version), and release builds use no build cache.
 #
+# macOS signing and notarising: variable MACOS_SIGN_IDENTITY and four secrets (docs/RELEASING.md). Pull requests
+# never get them and build ad-hoc signed packages; a tag fails without them.
+#
 # Dry run: the same build jobs run, without the release job, on a manual start (Actions > Release >
 # Run workflow) and on every pull request that changes the packaging or this file. Never tag before
 # a dry run of the commit to be tagged is green (docs/RELEASING.md).
@@ -21,6 +24,7 @@ on:
       - "tools/make_icns.py"
       - "tools/build_installer.py"
       - "tools/package.py"
+      - "tools/macos_sign.py"
       - "branding/**"
 
 permissions:
@@ -67,6 +71,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: A tagged macOS release is signed
+        if: matrix.os_name == 'macos' && github.ref_type == 'tag' && vars.MACOS_SIGN_IDENTITY == ''
+        run: |
+          echo "set the variable MACOS_SIGN_IDENTITY and the signing secrets (docs/RELEASING.md)"; exit 1
       - name: Linux build libraries
         if: matrix.os_name == 'linux'
         run: |
@@ -90,7 +98,6 @@ jobs:
             mkdir -p target/universal-apple-darwin/release
             lipo -create -output target/universal-apple-darwin/release/txtkit \
               target/x86_64-apple-darwin/release/txtkit target/aarch64-apple-darwin/release/txtkit
-            codesign --force -s - target/universal-apple-darwin/release/txtkit
           else
             cargo build --release --locked --target ${{ matrix.target }}
           fi
@@ -115,6 +122,33 @@ jobs:
           file-digest: SHA256
           timestamp-rfc3161: http://timestamp.acs.microsoft.com
           timestamp-digest: SHA256
+      - name: macOS signing certificate and notary login
+        if: matrix.os_name == 'macos' && github.event_name != 'pull_request' && vars.MACOS_SIGN_IDENTITY != ''
+        env:
+          IDENTITY: ${{ vars.MACOS_SIGN_IDENTITY }}
+          CERTIFICATE_P12: ${{ secrets.MACOS_CERTIFICATE_P12 }}
+          CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+        run: |
+          keychain="$RUNNER_TEMP/signing.keychain-db"
+          keychain_password=$(openssl rand -hex 24)
+          security create-keychain -p "$keychain_password" "$keychain"
+          security set-keychain-settings -lut 3600 "$keychain"
+          security unlock-keychain -p "$keychain_password" "$keychain"
+          printf '%s' "$CERTIFICATE_P12" | base64 --decode > "$RUNNER_TEMP/certificate.p12"
+          security import "$RUNNER_TEMP/certificate.p12" -k "$keychain" -P "$CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+          rm "$RUNNER_TEMP/certificate.p12"
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$keychain_password" "$keychain" > /dev/null
+          security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
+          team=${IDENTITY##*\(}
+          xcrun notarytool store-credentials txtkit --apple-id "$APPLE_ID" --password "$APPLE_APP_PASSWORD" \
+            --team-id "${team%\)}" --keychain "$keychain"
+          {
+            echo "MACOS_SIGN_IDENTITY=$IDENTITY"
+            echo "MACOS_NOTARY_PROFILE=txtkit"
+            echo "MACOS_NOTARY_KEYCHAIN=$keychain"
+          } >> "$GITHUB_ENV"
       - name: Package
         shell: bash
         run: |
@@ -131,7 +165,10 @@ jobs:
           codesign --verify --deep --strict zipcheck/txtkit.app
       - name: macOS disk image
         if: matrix.os_name == 'macos'
-        run: python3 tools/make_dmg.py txtkit/target/${{ matrix.target }}/release/txtkit dist
+        run: python3 tools/make_dmg.py dist/*-macos-universal.zip dist
+      - name: Remove the signing keychain
+        if: always() && matrix.os_name == 'macos'
+        run: security delete-keychain "$RUNNER_TEMP/signing.keychain-db" 2>/dev/null || true
       - name: Windows installer
         if: matrix.os_name == 'windows'
         shell: pwsh

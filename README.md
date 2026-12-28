@@ -21,7 +21,7 @@ plugins to find or keep up to date. One program file, the same on Windows, macOS
 | **Your text stays yours** | No account, no telemetry, no AI. The program looks for a new version only when you press the button (the Windows setup also checks once when it starts). Line endings and encodings are kept as found; unsaved tabs survive a crash. |
 
 > Status: version 0.9.x, on the way to 1.0. macOS is where it is tried by hand; Windows and Linux builds are made by CI
-> and little tested. The installers are not signed, so Windows and macOS ask for confirmation on first start.
+> and little tested. The macOS app is notarised by Apple; the Windows installers are not signed, so Windows asks for confirmation on first start.
 
 ## Also in the box
 

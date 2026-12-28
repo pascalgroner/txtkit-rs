@@ -20,14 +20,15 @@ archive per platform and a `SHA256SUMS` file. The newest one is at
 **Windows installer** (`...-setup.exe`): for all users or only you, choose the folder, optionally add to PATH and pick the file
 types it opens (`.md`, `.log`, `.txt` are ticked). When it starts it looks for a newer version (4 seconds at most).
 
-**macOS disk image** (`...-macos-universal.dmg`): open it and drag txtkit onto Applications. Built by `python3 tools/make_dmg.py <binary> <outdir>` on a Mac.
+**macOS disk image** (`...-macos-universal.dmg`): open it and drag txtkit onto Applications. Built by `python3 tools/make_dmg.py <app zip> <outdir>` on a Mac
+([RELEASING.md](RELEASING.md#macos-signing-and-notarising)).
 
 **Portable** (all systems): unpack the archive anywhere and run the program; keep the folder writable to use portable mode
 (settings, log and backups next to the program), or put it below `Program Files`/`/usr/local/bin` and the settings go to your user data folder.
 
 - **Windows:** Windows SmartScreen may warn about an unsigned program: "More info", "Run anyway". Optional: `txtkit.exe --register-file-types` adds "Open with" entries and "Open with txtkit" to the right-click menu (Windows 11: under "Show more options").
-- **macOS:** the app is not notarised. First start: right-click `txtkit.app`, "Open", confirm; or in a terminal
-  `xattr -dr com.apple.quarantine "txtkit.app"`. Move it to Applications if you like.
+- **macOS:** the app is signed and notarised. Move it to Applications if you like. Version 0.9.148 and older are not
+  notarised: at the first start right-click `txtkit.app`, "Open", confirm.
 - **Linux** (glibc 2.35 or newer, for example Ubuntu 22.04 or Debian 12): `tar xzf txtkit-<version>-linux-x64.tar.gz`, run `./txtkit`. For a menu entry copy `txtkit.desktop` to
   `~/.local/share/applications/` and `txtkit.png` to `~/.local/share/icons/`, and set `Exec=` to the full path.
   Needs OpenGL and, for file dialogs, an XDG desktop portal.

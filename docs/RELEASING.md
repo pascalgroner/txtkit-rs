@@ -40,6 +40,39 @@
 7. Open the release page and check the text. Check the published files too:
    `gh release download v<version> --dir dist/<version>` and `python3 tools/check_release.py dist/<version> --version <version>`.
 
+## macOS signing and notarising
+
+The release workflow signs `txtkit.app` and the disk image with a Developer ID certificate, has Apple notarise both and
+attaches the tickets (`tools/macos_sign.py`). It needs, in the repository under Settings > Secrets and variables > Actions:
+
+| Name | Kind | Content |
+|---|---|---|
+| `MACOS_SIGN_IDENTITY` | variable | `Developer ID Application: <name> (<team id>)`, as `security find-identity -v -p codesigning` shows it |
+| `MACOS_CERTIFICATE_P12` | secret | that certificate with its private key, exported from Keychain Access as `.p12`, base64 encoded |
+| `MACOS_CERTIFICATE_PASSWORD` | secret | the password of the export |
+| `APPLE_ID` | secret | the Apple ID of the developer account |
+| `APPLE_APP_PASSWORD` | secret | an app-specific password of that Apple ID (account.apple.com) |
+
+Set them with `gh`, which asks for each secret value without showing it:
+
+```sh
+gh variable set MACOS_SIGN_IDENTITY --body "Developer ID Application: <name> (<team id>)"
+base64 -i certificate.p12 | gh secret set MACOS_CERTIFICATE_P12
+gh secret set MACOS_CERTIFICATE_PASSWORD
+gh secret set APPLE_ID
+gh secret set APPLE_APP_PASSWORD
+```
+
+Delete `certificate.p12` afterwards. A manual dry run and a tag sign; a tag fails when the variable is missing.
+
+A signed package built on a Mac, with a profile stored once by `xcrun notarytool store-credentials <profile>`:
+
+```sh
+export MACOS_SIGN_IDENTITY="Developer ID Application: <name> (<team id>)" MACOS_NOTARY_PROFILE=<profile>
+python3 tools/package.py macos universal <universal binary> dist
+python3 tools/make_dmg.py dist/txtkit-<version>-macos-universal.zip dist
+```
+
 ## Download layout on GitHub
 
 Every version is one **GitHub release** (tag `v<version>`), so downloads are grouped by version and old versions stay available:
@@ -70,6 +103,7 @@ The installer and File > About use one update address, `DEFAULT_UPDATE_URL` in `
 
 ## What is not automated
 
-- Signing: Windows executables are signed with Azure signing when the repository has the variables `AZURE_SIGNING_ACCOUNT`, `AZURE_SIGNING_ENDPOINT`, `AZURE_SIGNING_PROFILE` and the secrets `AZURE_TENANT_ID`, `AZURE_CLIENT_ID`, `AZURE_CLIENT_SECRET` (a service principal with the signing role). The program is signed before it is packed, the installers after they are built. Without the variables the steps are skipped and the files stay unsigned (SmartScreen may warn). These steps have not run yet: check the input names of the action against its documentation at the first signed run. macOS builds are ad-hoc signed only, not notarised.
+- Signing: Windows executables are signed with Azure signing when the repository has the variables `AZURE_SIGNING_ACCOUNT`, `AZURE_SIGNING_ENDPOINT`, `AZURE_SIGNING_PROFILE` and the secrets `AZURE_TENANT_ID`, `AZURE_CLIENT_ID`, `AZURE_CLIENT_SECRET` (a service principal with the signing role). The program is signed before it is packed, the installers after they are built. Without the variables the steps are skipped and the files stay unsigned (SmartScreen may warn). These steps have not run yet: check the input names of the action against its documentation at the first signed run.
+- The dry run of a pull request: its macOS packages are ad-hoc signed, not notarised.
   Windows x86/ARM64, Linux x86/ARM64 builds are untested by the maintainer, may need rework, and are marked optional in the workflow.
 - The update check shows the newest version; nothing is downloaded or installed automatically.
