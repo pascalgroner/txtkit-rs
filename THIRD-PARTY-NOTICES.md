@@ -405,8 +405,8 @@ modified distribution.
 | xml-rs | 0.8.29 | MIT | https://github.com/kornelski/xml-rs |
 | yoke | 0.8.4 | Unicode-3.0 | https://github.com/unicode-org/icu4x |
 | yoke-derive | 0.8.4 | Unicode-3.0 | https://github.com/unicode-org/icu4x |
-| zbus | 5.19.0 | MIT | https://github.com/z-galaxy/zbus/ |
-| zbus_macros | 5.19.0 | MIT | https://github.com/z-galaxy/zbus/ |
+| zbus | 5.19.1 | MIT | https://github.com/z-galaxy/zbus/ |
+| zbus_macros | 5.19.1 | MIT | https://github.com/z-galaxy/zbus/ |
 | zbus_names | 4.3.5 | MIT | https://github.com/z-galaxy/zbus/ |
 | zcheapstr | 1.4.0 | MIT | https://github.com/z-galaxy/zcheapstr/ |
 | zerocopy | 0.8.66 | BSD-2-Clause OR Apache-2.0 OR MIT | https://github.com/google/zerocopy |
