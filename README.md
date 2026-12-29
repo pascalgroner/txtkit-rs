@@ -8,6 +8,16 @@ plugins to find or keep up to date. One program file, the same on Windows, macOS
 [**Download the latest release**](https://github.com/pascalgroner/txtkit-rs/releases/latest) · [User manual](manual/README.md) ·
 [All downloads and install steps](docs/DOWNLOADS.md)
 
+## What's new in 0.9.153
+
+- **macOS: signed and notarised.** The app and the disk image are checked by Apple; the first start needs no right-click.
+- **macOS: works with Finder.** "Open With", double-click and dropping a file on the Dock icon open the file.
+- **Choose your file types.** Settings > System sets which types open in txtkit, now on macOS too, and shows which app opens each type today.
+- **Downloads for now: Windows x64 and macOS.** Windows 32-bit, Windows on ARM and Linux are paused; their last packages are in
+  [0.9.143](https://github.com/pascalgroner/txtkit-rs/releases/tag/v0.9.143).
+
+All changes: [Changelog](CHANGELOG.md).
+
 ## What sets txtkit apart
 
 | | What you get |
@@ -20,8 +30,8 @@ plugins to find or keep up to date. One program file, the same on Windows, macOS
 | **One file, one config** | A single executable. Settings are one readable `txtkit.toml` next to it, so copying the folder moves your whole setup. |
 | **Your text stays yours** | No account, no telemetry, no AI. The program looks for a new version only when you press the button (the Windows setup also checks once when it starts). Line endings and encodings are kept as found; unsaved tabs survive a crash. |
 
-> Status: version 0.9.x, on the way to 1.0. macOS is where it is tried by hand; Windows and Linux builds are made by CI
-> and little tested. The macOS app is notarised by Apple; the Windows installers are not signed, so Windows asks for confirmation on first start.
+> Status: version 0.9.x, on the way to 1.0. macOS is where it is tried by hand; the Windows build is made by CI and little
+> tested. The macOS app is notarised by Apple; the Windows installer is not signed, so Windows asks for confirmation on first start.
 
 ## Also in the box
 

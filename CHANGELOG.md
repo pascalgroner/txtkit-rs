@@ -2,6 +2,26 @@
 
 Versions are `0.9.<build>` until 1.0 (see README, "Version numbers"). Newest first.
 
+## [0.9.153] - 2026-12-29
+
+### Added
+- Settings > System chooses the file types that open in txtkit on macOS too, and shows which app opens each type now.
+- Windows: the file-type list includes `.text`, marks types for which another app was chosen in Windows, and opens the Default apps page.
+
+### Changed
+- macOS: the app and the disk image are signed and notarised by Apple, so the first start needs no right-click.
+
+### Fixed
+- The Settings window scrolls instead of growing past the window.
+- macOS: "Open With" in Finder, double-click, dropping a file on the Dock icon and `open -a` now open the file instead of reporting that txtkit cannot open it.
+- macOS: Finder offers txtkit for the same file extensions as Windows does, including `.toml`, `.ini`, `.cfg` and `.ps1`.
+
+### Removed
+- For now, releases hold Windows x64 and macOS only; Windows 32-bit, Windows on ARM and Linux downloads are paused.
+
+### Security
+- Linux: updated the library for desktop messages; a malformed message could cut txtkit off from the file dialogs.
+
 ## [0.9.143] - 2026-12-25
 
 ### Added
