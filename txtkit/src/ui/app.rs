@@ -432,6 +432,13 @@ impl Tab {
         }
     }
 
+    /// The cursor behind the last character, where a followed file is read.
+    fn jump_to_end(&mut self) {
+        let end = self.view.editor.len();
+        self.view.editor.move_to(end, false);
+        self.view.follow_caret = true;
+    }
+
     fn finish_load(&mut self, l: Loaded) {
         self.view.editor = Editor::new(l.doc);
         self.loaded_len = l.len;
@@ -446,6 +453,9 @@ impl Tab {
             self.view.editor.move_to(anchor, false);
             self.view.editor.move_to(head, true);
             self.view.follow_caret = true;
+        }
+        if self.follow {
+            self.jump_to_end();
         }
         if let Some((line, col)) = self.goto.take() {
             self.view.editor.goto_line(line, col);
@@ -700,6 +710,16 @@ impl App {
             let Some(i) = self.tabs.iter().position(|x| x.path.as_deref().is_some_and(|q| same_file(q, &abs))) else { continue };
             let tab = &mut self.tabs[i];
             ids.push(tab.id);
+            if t.follow {
+                // As in `toggle_follow`: Follow and column mode never combine.
+                tab.follow = true;
+                tab.follower = None;
+                tab.view.column_mode = false;
+                tab.view.editor.column_clear();
+                if tab.loading.is_none() {
+                    tab.jump_to_end();
+                }
+            }
             if let Some(line) = t.line {
                 if tab.loading.is_some() {
                     tab.goto = Some((line, t.col.unwrap_or(1)));

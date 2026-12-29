@@ -209,6 +209,7 @@ txtkit [options] [file[:line[:col]] ...]
   -c, --column N      go to column N
   +N                  same as --line N
   -                   read standard input into a new tab
+  -f, --follow        follow the files as they grow (FIL-8), starting at their end
   -w, --wait          do not exit until the tabs opened by this command are closed
       --no-restore    start without the previous session (also --new-session)
   -N, --new-instance  separate window instead of the running one

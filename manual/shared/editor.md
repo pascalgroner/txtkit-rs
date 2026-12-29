@@ -59,3 +59,5 @@ unchanged unless you change them. Every command is one undo step.
 - The switches are icons in the top bar, right of Redo: the tree (JSON, YAML, XML and SQL files), line numbers, word
   wrap, whitespace and line endings. Column mode sits beside Follow and Find. A pressed icon is on; the tooltip says on or off.
 - 30 languages are highlighted; log files get colours for levels and times.
+- **Follow** `Ctrl+Shift+F` shows what another program appends to a file, like `tail -f`. From a terminal,
+  `txtkit --follow app.log` opens the file that way.

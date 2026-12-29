@@ -37,7 +37,7 @@ fn options(dir: &Path) -> Options {
 }
 
 fn target(p: &Path) -> crate::cli::Target {
-    crate::cli::Target { path: p.to_path_buf(), line: None, col: None }
+    crate::cli::Target { path: p.to_path_buf(), line: None, col: None, follow: false }
 }
 
 impl Harness {
@@ -148,6 +148,20 @@ impl Harness {
     }
 }
 
+#[test]
+fn follow_from_the_command_line_sticks_to_the_end_of_the_file() {
+    let dir = temp_dir();
+    let log = dir.join("app.log");
+    std::fs::write(&log, "one\ntwo\n").unwrap();
+    let mut o = options(&dir);
+    o.targets.push(crate::cli::Target { follow: true, ..target(&log) });
+    let mut h = Harness::start(dir, o);
+    h.settle();
+    let tab = &h.app.tabs[h.app.active];
+    assert!(tab.follow);
+    assert_eq!(h.head(), h.text().len(), "the cursor starts at the end");
+}
+
 fn cmd() -> Modifiers {
     Modifiers::COMMAND
 }
@@ -208,7 +222,7 @@ fn fil9_line_and_column_from_the_command_line() {
     let p = dir.join("f.txt");
     fs::write(&p, "one\ntwo\nthree\n").unwrap();
     let mut o = options(&dir);
-    o.targets.push(crate::cli::Target { path: p, line: Some(2), col: Some(3) });
+    o.targets.push(crate::cli::Target { path: p, line: Some(2), col: Some(3), follow: false });
     let h = Harness::start(dir, o);
     assert_eq!(h.head(), 6, "line 2, column 3");
 }

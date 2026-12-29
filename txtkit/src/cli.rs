@@ -6,6 +6,7 @@
 //!   -c, --column N    go to column N
 //!   +N                same as --line N
 //!   -                 read standard input into a new tab
+//!   -f, --follow      follow the files as they grow (like `tail -f`)
 //!   -w, --wait        do not exit before the tabs opened by this command line are closed
 //!       --no-restore  start without the previous session (also --new-session)
 //!   -N, --new-instance  separate window (no hand-over to a running instance)
@@ -23,6 +24,9 @@ pub struct Target {
     pub path: PathBuf,
     pub line: Option<usize>,
     pub col: Option<usize>,
+    /// `--follow`: show what is appended to the file, as `tail -f` does.
+    #[serde(default)]
+    pub follow: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -55,6 +59,7 @@ pub const USAGE: &str = concat!(
     "  -c, --column N     go to column N\n",
     "  +N                 same as --line N\n",
     "  -                  read standard input into a new tab\n",
+    "  -f, --follow       follow the files as they grow (like tail -f)\n",
     "  -w, --wait         do not exit until the tabs opened by this command are closed\n",
     "      --no-restore   start without the previous session (also --new-session)\n",
     "  -N, --new-instance open a separate window instead of using the running one\n",
@@ -90,6 +95,7 @@ pub fn parse(args: impl IntoIterator<Item = String>, exists: impl Fn(&str) -> bo
     let (mut pend_line, mut pend_col): (Option<usize>, Option<usize>) = (None, None);
     let mut args = args.into_iter();
     let mut only_files = false;
+    let mut follow = false;
     let bad = |cli: &mut Cli, m: String| cli.action = Action::Error(m);
     while let Some(arg) = args.next() {
         if only_files || !(arg.starts_with('-') || arg.starts_with('+')) {
@@ -110,6 +116,7 @@ pub fn parse(args: impl IntoIterator<Item = String>, exists: impl Fn(&str) -> bo
         match key.as_str() {
             "--" => only_files = true,
             "-" => cli.stdin = true,
+            "-f" | "--follow" => follow = true,
             "-w" | "--wait" => cli.wait = true,
             "--no-restore" | "--new-session" => cli.restore = false,
             "-N" | "--new-instance" => {
@@ -157,6 +164,9 @@ pub fn parse(args: impl IntoIterator<Item = String>, exists: impl Fn(&str) -> bo
             break;
         }
     }
+    for target in &mut cli.targets {
+        target.follow = follow;
+    }
     cli
 }
 
@@ -169,7 +179,7 @@ fn set_line(cli: &mut Cli, pend: &mut Option<usize>, n: usize) {
 
 fn push_file(cli: &mut Cli, arg: &str, exists: &impl Fn(&str) -> bool, pl: &mut Option<usize>, pc: &mut Option<usize>) {
     let (path, line, col) = if exists(arg) { (arg, None, None) } else { split_location(arg) };
-    cli.targets.push(Target { path: PathBuf::from(path), line: line.or(pl.take()), col: col.or(pc.take()) });
+    cli.targets.push(Target { path: PathBuf::from(path), line: line.or(pl.take()), col: col.or(pc.take()), follow: false });
 }
 
 #[cfg(test)]
@@ -194,8 +204,8 @@ mod tests {
     #[test]
     fn files_options_and_pending_numbers() {
         let c = p(&["a.txt:3:4", "b.txt", "--line", "9", "-w"]);
-        assert_eq!(c.targets[0], Target { path: "a.txt".into(), line: Some(3), col: Some(4) });
-        assert_eq!(c.targets[1], Target { path: "b.txt".into(), line: Some(9), col: None });
+        assert_eq!(c.targets[0], Target { path: "a.txt".into(), line: Some(3), col: Some(4), follow: false });
+        assert_eq!(c.targets[1], Target { path: "b.txt".into(), line: Some(9), col: None, follow: false });
         assert!(c.wait && c.restore && c.action == Action::Run);
         // Before any file: applies to the next one.
         let c = p(&["+20:2", "a.txt", "b.txt"]);
@@ -224,8 +234,16 @@ mod tests {
     }
 
     #[test]
+    fn follow_applies_to_every_file_of_the_command_line() {
+        let c = p(&["a.log", "--follow", "b.log"]);
+        assert!(c.targets.iter().all(|t| t.follow));
+        assert!(p(&["-f", "a.log"]).targets[0].follow);
+        assert!(!p(&["a.log"]).targets[0].follow);
+    }
+
+    #[test]
     fn a_literal_file_name_wins_over_the_suffix() {
         let c = parse(["a.txt:3".to_string()], |s| s == "a.txt:3");
-        assert_eq!(c.targets[0], Target { path: "a.txt:3".into(), line: None, col: None });
+        assert_eq!(c.targets[0], Target { path: "a.txt:3".into(), line: None, col: None, follow: false });
     }
 }

@@ -186,7 +186,7 @@ mod tests {
     fn a_request_reaches_the_server_and_wait_blocks_until_done() {
         let d = dir();
         let server = Server::start(&d, || {}).unwrap();
-        let t = Target { path: "a.txt".into(), line: Some(3), col: None };
+        let t = Target { path: "a.txt".into(), line: Some(3), col: None, follow: false };
         let (dd, t2) = (d.clone(), t.clone());
         let client = std::thread::spawn(move || forward(&dd, vec![t2], Some("piped".into()), true).unwrap());
         let req = server.rx.recv_timeout(Duration::from_secs(5)).expect("request");
