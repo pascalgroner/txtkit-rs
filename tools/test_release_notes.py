@@ -53,6 +53,14 @@ class Fragments(unittest.TestCase):
         with self.assertRaises(ValueError):
             rn.collect(LOG, "0.9.3", "d", [])
 
+    def test_release_needs_changelog_and_readme(self):
+        readme = "# app\n\n## What's new in 0.9.2\n"
+        self.assertEqual(rn.problems(LOG, readme, "0.9.2"), [])
+        self.assertEqual(len(rn.problems(LOG, readme, "0.9.1")), 1)
+        self.assertEqual(len(rn.problems(LOG, readme, "0.9.3")), 2)
+        self.assertEqual(len(rn.problems(LOG, readme.replace("0.9.2", "0.9.21"), "0.9.2")), 1)
+        self.assertEqual(len(rn.problems("## [0.9.2] - d\n", readme, "0.9.2")), 1)
+
 
 if __name__ == "__main__":
     unittest.main()

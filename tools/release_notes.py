@@ -4,6 +4,7 @@
     python tools/release_notes.py VERSION [LAST_RELEASED]
     python tools/release_notes.py --collect VERSION [DATE]
     python tools/release_notes.py --pending
+    python tools/release_notes.py --check VERSION
 
 Fragments: every change brings one small file `docs/changes/<name>.md` instead of editing CHANGELOG.md
 (parallel work then never conflicts). A line with the category (Added, Changed, Fixed, Installers,
@@ -12,6 +13,9 @@ Removed, Security) is followed by its bullets; one file may hold several categor
 
 Prints the sections newer than LAST_RELEASED up to VERSION (without LAST_RELEASED: VERSION
 alone). "Coming next" appears once, from the newest section that has it.
+
+`--check` ends with code 1 unless CHANGELOG.md has a section with content for VERSION and README.md the heading
+"What's new in VERSION". The release workflow runs it before the build.
 """
 
 import datetime
@@ -102,6 +106,16 @@ def collect(changelog, version, date, fragments):
     return changelog[: m.start()] + section + "\n" + changelog[m.start():]
 
 
+def problems(changelog, readme, version):
+    """What the documents of a release of this version lack."""
+    found = []
+    if not re.search(r"(?m)^- ", notes(changelog, version)):
+        found.append(f"CHANGELOG.md has no section with changes for {version}")
+    if not re.search(rf"(?m)^## What's new in {re.escape(version)}\s*$", readme):
+        found.append(f"README.md has no heading \"What's new in {version}\"")
+    return found
+
+
 def main(argv):
     sys.stdout.reconfigure(encoding="utf-8")
     if argv[:1] == ["--pending"]:
@@ -121,6 +135,12 @@ def main(argv):
         for name in names:
             (FRAGMENTS / name).unlink()
         print(f"{len(names)} fragments joined into CHANGELOG.md {argv[1]}")
+        return
+    if argv[:1] == ["--check"] and len(argv) == 2:
+        found = problems(*((ROOT / f).read_text(encoding="utf-8") for f in ("CHANGELOG.md", "README.md")), argv[1])
+        if found:
+            sys.exit("\n".join(found))
+        print("ok")
         return
     if len(argv) not in (1, 2):
         sys.exit(__doc__)

@@ -6,8 +6,9 @@ name: Release
 # Only the release job may write to the repository. Actions are pinned to a commit (the comment
 # names the version), and release builds use no build cache.
 #
-# macOS signing and notarising: variable MACOS_SIGN_IDENTITY and four secrets (docs/RELEASING.md). Pull requests
-# never get them and build ad-hoc signed packages; a tag fails without them.
+# macOS signing and notarising: variable MACOS_SIGN_IDENTITY and four secrets of the environment "signing"
+# (docs/RELEASING.md), which GitHub gives only to runs of main and of version tags. Every other run (pull request,
+# dry run of another branch) builds ad-hoc signed packages; a tag fails without the secrets.
 #
 # Dry run: the same build jobs run, without the release job, on a manual start (Actions > Release >
 # Run workflow) and on every pull request that changes the packaging or this file. Never tag before
@@ -55,18 +56,27 @@ jobs:
           if [ "${GITHUB_REF_TYPE}" = "tag" ] && [ "${GITHUB_REF_NAME}" != "v$v" ]; then
             echo "tag ${GITHUB_REF_NAME} does not match Cargo.toml version $v"; exit 1
           fi
+      - name: README and changelog name this version (a dry run only reports it)
+        env:
+          VERSION: ${{ steps.v.outputs.version }}
+        run: python3 tools/release_notes.py --check "$VERSION" || [ "$GITHUB_REF_TYPE" != tag ]
 
   build:
     name: ${{ matrix.os_name }}-${{ matrix.arch }}
     needs: check
     runs-on: ${{ matrix.runner }}
+    environment:
+      name: ${{ (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) && 'signing' || '' }}
+      deployment: false
+    env:
+      SIGN: ${{ github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v') }}
     # 32-bit and ARM Linux depend on the runner images; a failure there does not block the other platforms.
     continue-on-error: ${{ matrix.optional || false }}
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { os_name: windows, arch: x64,       runner: windows-latest,  target: x86_64-pc-windows-msvc }
+          - { os_name: windows, arch: x64,       runner: windows-latest,  target: x86_64-pc-windows-msvc, optional: false }
           - { os_name: macos,   arch: universal, runner: macos-latest,    target: universal-apple-darwin }
           # Paused until the owner asks for all builds again (then also the CI matrix, the checksum list below
           # and REQUIRED in tools/check_release.py):
@@ -84,7 +94,7 @@ jobs:
         run: |
           echo "set the variable MACOS_SIGN_IDENTITY and the signing secrets (docs/RELEASING.md)"; exit 1
       - name: The signing secrets work (before the build)
-        if: matrix.os_name == 'macos' && github.event_name != 'pull_request' && vars.MACOS_SIGN_IDENTITY != ''
+        if: matrix.os_name == 'macos' && env.SIGN == 'true' && vars.MACOS_SIGN_IDENTITY != ''
         env:
           MACOS_SIGN_IDENTITY: ${{ vars.MACOS_SIGN_IDENTITY }}
           MACOS_CERTIFICATE_P12: ${{ secrets.MACOS_CERTIFICATE_P12 }}
@@ -125,7 +135,7 @@ jobs:
           echo "needs glibc $need"
           [ "$(printf '%s\n' "$need" 2.35 | sort -V | tail -1)" = "2.35" ]
       - name: Sign the Windows program (Azure signing, only when configured)
-        if: matrix.os_name == 'windows' && vars.AZURE_SIGNING_ACCOUNT != ''
+        if: matrix.os_name == 'windows' && env.SIGN == 'true' && vars.AZURE_SIGNING_ACCOUNT != ''
         uses: azure/trusted-signing-action@c7ab2a863ab5f9a846ddb8265964877ef296ee82 # v2.0.0
         with:
           azure-tenant-id: ${{ secrets.AZURE_TENANT_ID }}
@@ -140,7 +150,7 @@ jobs:
           timestamp-rfc3161: http://timestamp.acs.microsoft.com
           timestamp-digest: SHA256
       - name: macOS signing certificate and notary login
-        if: matrix.os_name == 'macos' && github.event_name != 'pull_request' && vars.MACOS_SIGN_IDENTITY != ''
+        if: matrix.os_name == 'macos' && env.SIGN == 'true' && vars.MACOS_SIGN_IDENTITY != ''
         env:
           MACOS_SIGN_IDENTITY: ${{ vars.MACOS_SIGN_IDENTITY }}
           MACOS_CERTIFICATE_P12: ${{ secrets.MACOS_CERTIFICATE_P12 }}
@@ -176,7 +186,7 @@ jobs:
           python tools/build_installer.py ${{ matrix.arch }} txtkit/target/${{ matrix.target }}/release/txtkit.exe dist
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Sign the Windows installer (Azure signing, only when configured)
-        if: matrix.os_name == 'windows' && vars.AZURE_SIGNING_ACCOUNT != ''
+        if: matrix.os_name == 'windows' && env.SIGN == 'true' && vars.AZURE_SIGNING_ACCOUNT != ''
         uses: azure/trusted-signing-action@c7ab2a863ab5f9a846ddb8265964877ef296ee82 # v2.0.0
         with:
           azure-tenant-id: ${{ secrets.AZURE_TENANT_ID }}
@@ -185,7 +195,7 @@ jobs:
           endpoint: ${{ vars.AZURE_SIGNING_ENDPOINT }}
           signing-account-name: ${{ vars.AZURE_SIGNING_ACCOUNT }}
           certificate-profile-name: ${{ vars.AZURE_SIGNING_PROFILE }}
-          files-folder: ${{ github.workspace }}\txtkit\target\${{ matrix.target }}\release
+          files-folder: ${{ github.workspace }}\dist
           files-folder-filter: exe
           file-digest: SHA256
           timestamp-rfc3161: http://timestamp.acs.microsoft.com
@@ -216,27 +226,24 @@ jobs:
         env:
           VERSION: ${{ needs.check.outputs.version }}
         run: |
-          ls *-windows-*-setup.exe >/dev/null 2>&1 || { echo "no Windows installer to zip"; exit 1; }
-          zip -j "txtkit-$VERSION-windows-setups.zip" *-windows-*-setup.exe
+          ls -- *-windows-*-setup.exe >/dev/null 2>&1 || { echo "no Windows installer to zip"; exit 1; }
+          zip -j "txtkit-$VERSION-windows-setups.zip" ./*-windows-*-setup.exe
           unzip -l "txtkit-$VERSION-windows-setups.zip"
       - name: Checksums (the core platforms must be present)
         working-directory: dist
         run: |
           for p in windows-x64 macos-universal; do
-            ls *-"$p".* >/dev/null 2>&1 || { echo "missing archive for $p"; exit 1; }
+            ls -- *-"$p".* >/dev/null 2>&1 || { echo "missing archive for $p"; exit 1; }
           done
-          sha256sum * > SHA256SUMS
+          sha256sum -- * > SHA256SUMS
       - name: Create release
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.check.outputs.version }}
         run: |
-          notes="Release $VERSION. Download the archive for your system below and check it against SHA256SUMS. See CHANGELOG.md for the changes."
           # Everything since the last published release (several builds may lie in between).
           last=$(gh release view --json tagName --jq .tagName 2>/dev/null || true)
-          if collected=$(python3 tools/release_notes.py "$VERSION" "$last"); then
-            notes=$collected
-          fi
+          notes=$(python3 tools/release_notes.py "$VERSION" "$last")
           gh release create "v$VERSION" dist/* --title "txtkit $VERSION" --notes "$notes"
       - name: Update version.json
         env:

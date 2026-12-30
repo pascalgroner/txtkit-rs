@@ -33,7 +33,10 @@
    Then check its packages, preferably on a Mac: `gh run download <run id> --dir dist/dry` and
    `python3 tools/check_release.py dist/dry`. A green build does not prove that the packages work.
 5. Tag the commit that carries the version and push the tag:
-   `git tag v0.9.41 && git push origin v0.9.41`. The tag must equal `v` + the version in `Cargo.toml`; the workflow checks this.
+   `git tag v0.9.41 <commit> && git push origin v0.9.41`. Name the commit of the dry run: the newest local commit may be
+   an untested one. The tag must equal `v` + the version in `Cargo.toml`, `README.md` needs the heading
+   "What's new in <version>" and `CHANGELOG.md` a section for it. The workflow checks all three before it builds
+   (`python3 tools/release_notes.py --check <version>`); the dry run only reports the last two.
 6. The `Release` workflow creates a release only for such a tag. It builds all platforms, creates the GitHub release **v<version>** with one archive per platform plus
    `SHA256SUMS`, and writes `version.json` on the default branch (that is what File > About > Check new Version reads).
    If branch protection forbids the bot's push, merge a small pull request with the new `version.json` instead.
@@ -43,28 +46,31 @@
 ## macOS signing and notarising
 
 The release workflow signs `txtkit.app` and the disk image with a Developer ID certificate, has Apple notarise both and
-attaches the tickets (`tools/macos_sign.py`). It needs, in the repository under Settings > Secrets and variables > Actions:
+attaches the tickets (`tools/macos_sign.py`). It needs one repository variable and four secrets. The secrets belong to the
+environment `signing` (Settings > Environments), which admits only the branch `main` and tags `v*`: a workflow on
+another branch cannot read them. Do not store them as repository secrets too, every branch could read those.
 
 | Name | Kind | Content |
 |---|---|---|
-| `MACOS_SIGN_IDENTITY` | variable | `Developer ID Application: <name> (<team id>)`, as `security find-identity -v -p codesigning` shows it |
-| `MACOS_CERTIFICATE_P12` | secret | that certificate with its private key, exported from Keychain Access as `.p12`, base64 encoded |
-| `MACOS_CERTIFICATE_PASSWORD` | secret | the password of the export |
-| `APPLE_ID` | secret | the Apple ID of the developer account |
-| `APPLE_APP_PASSWORD` | secret | an app-specific password of that Apple ID (account.apple.com) |
+| `MACOS_SIGN_IDENTITY` | repository variable | `Developer ID Application: <name> (<team id>)`, as `security find-identity -v -p codesigning` shows it |
+| `MACOS_CERTIFICATE_P12` | secret of `signing` | that certificate with its private key, exported from Keychain Access as `.p12`, base64 encoded |
+| `MACOS_CERTIFICATE_PASSWORD` | secret of `signing` | the password of the export |
+| `APPLE_ID` | secret of `signing` | the Apple ID of the developer account |
+| `APPLE_APP_PASSWORD` | secret of `signing` | an app-specific password of that Apple ID (account.apple.com) |
 
 Set them with `gh`, which asks for each secret value without showing it:
 
 ```sh
 gh variable set MACOS_SIGN_IDENTITY --body "Developer ID Application: <name> (<team id>)"
-test -s certificate.p12 && base64 -i certificate.p12 | gh secret set MACOS_CERTIFICATE_P12
-gh secret set MACOS_CERTIFICATE_PASSWORD
-gh secret set APPLE_ID
-gh secret set APPLE_APP_PASSWORD
+test -s certificate.p12 && base64 -i certificate.p12 | gh secret set MACOS_CERTIFICATE_P12 --env signing
+gh secret set MACOS_CERTIFICATE_PASSWORD --env signing
+gh secret set APPLE_ID --env signing
+gh secret set APPLE_APP_PASSWORD --env signing
 ```
 
 Without `test -s`, a missing file stores an empty secret and `gh` still reports success. Delete `certificate.p12`
-afterwards. A manual dry run and a tag sign; a tag fails when the variable is missing.
+afterwards. A manual dry run of `main` and a tag sign; a dry run of another branch and a pull request build ad-hoc
+signed packages. A tag fails when the variable is missing.
 
 Before the macOS build, `tools/ci_signing.sh check` tries the certificate and the Apple login and names the setting
 that is wrong. Only one manual dry run runs at a time: a new one cancels the old one. A tag is never cancelled.
@@ -113,7 +119,7 @@ The installer and File > About use one update address, `DEFAULT_UPDATE_URL` in `
 
 ## What is not automated
 
-- Signing: Windows executables are signed with Azure signing when the repository has the variables `AZURE_SIGNING_ACCOUNT`, `AZURE_SIGNING_ENDPOINT`, `AZURE_SIGNING_PROFILE` and the secrets `AZURE_TENANT_ID`, `AZURE_CLIENT_ID`, `AZURE_CLIENT_SECRET` (a service principal with the signing role). The program is signed before it is packed, the installers after they are built. Without the variables the steps are skipped and the files stay unsigned (SmartScreen may warn). These steps have not run yet: check the input names of the action against its documentation at the first signed run.
+- Signing: Windows executables are signed with Azure signing when the repository has the variables `AZURE_SIGNING_ACCOUNT`, `AZURE_SIGNING_ENDPOINT`, `AZURE_SIGNING_PROFILE` and the environment `signing` the secrets `AZURE_TENANT_ID`, `AZURE_CLIENT_ID`, `AZURE_CLIENT_SECRET` (a service principal with the signing role). The program is signed before it is packed, the installers after they are built. Without the variables the steps are skipped and the files stay unsigned (SmartScreen may warn). These steps have not run yet; their input names match the pinned version of the action. Microsoft gives publicly trusted certificates to individuals only in the USA and Canada, elsewhere to organisations of [listed countries](https://learn.microsoft.com/azure/artifact-signing/quickstart).
 - The dry run of a pull request: its macOS packages are ad-hoc signed, not notarised.
   Windows x86/ARM64 and Linux builds are paused (above); they are untested by the maintainer and may need rework.
 - The update check shows the newest version; nothing is downloaded or installed automatically.
