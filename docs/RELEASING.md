@@ -64,11 +64,27 @@ Set them with `gh`, which asks for each secret value without showing it:
 gh variable set MACOS_SIGN_IDENTITY --body "Developer ID Application: <name> (<team id>)"
 test -s certificate.p12 && base64 -i certificate.p12 | gh secret set MACOS_CERTIFICATE_P12 --env signing
 gh secret set MACOS_CERTIFICATE_PASSWORD --env signing
-gh secret set APPLE_ID --env signing
-gh secret set APPLE_APP_PASSWORD --env signing
 ```
 
-Without `test -s`, a missing file stores an empty secret and `gh` still reports success. Delete `certificate.p12`
+The Apple login is tried on the Mac first and stored only when Apple accepts it:
+
+```sh
+(
+  printf 'Apple ID: '; read -r id
+  printf 'App-specific password (not shown): '; read -rs pw; echo
+  if xcrun notarytool history --apple-id "$id" --password "$pw" --team-id <team id> > /dev/null; then
+    printf %s "$id" | gh secret set APPLE_ID --env signing
+    printf %s "$pw" | gh secret set APPLE_APP_PASSWORD --env signing
+  else
+    echo "Apple refused the login, nothing stored"
+  fi
+)
+```
+
+Use the app-specific password, not the normal Apple password. Changing the Apple password revokes it: create a new one
+and run this again.
+
+Without `test -s` in the certificate command, a missing file stores an empty secret and `gh` still reports success. Delete `certificate.p12`
 afterwards. A manual dry run of `main` and a tag sign; a dry run of another branch and a pull request build ad-hoc
 signed packages. A tag fails when the variable is missing.
 
